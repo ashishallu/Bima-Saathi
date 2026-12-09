@@ -304,7 +304,7 @@ class ExampleRobolectricTest {
         assertFalse(engine.shouldRouteToGeminiQuestion("1"))
         transport.shutdown()
 
-        // Verify PhoneCallScreen exposes Speak mic button once call starts
+        // Verify redesigned hands-free PhoneCallScreen displays call controls without Tap-to-Speak
         composeRule.waitForIdle()
         if (composeRule.onAllNodesWithTag("first_lang_card_te").fetchSemanticsNodes().isNotEmpty()) {
             composeRule.onNodeWithTag("first_lang_card_te").performClick()
@@ -313,6 +313,6 @@ class ExampleRobolectricTest {
         }
         composeRule.onNodeWithTag("dial_helpline_button").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("call_speak_voice_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("call_mute_button").assertIsDisplayed()
     }
 }

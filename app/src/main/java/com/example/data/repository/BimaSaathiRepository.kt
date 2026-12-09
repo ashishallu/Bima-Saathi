@@ -107,6 +107,15 @@ class BimaSaathiRepository private constructor(
         private val KEY_LANGUAGE_CHOSEN = booleanPreferencesKey("language_chosen_v2")
         private val KEY_PREFERRED_LANG = stringPreferencesKey("preferred_lang_code")
 
+        private val LEGACY_DUMMY_FAMILY_IDS = setOf("fam_en_anand", "fam_hi_rameshwar", "fam_te_lakshmi")
+        private val LEGACY_DUMMY_POLICY_IDS = setOf(
+            "pol_pmfby_101", "pol_hlt_102", "pol_liv_201", "pol_pmjjby_202", "pol_pmsby_301", "pol_pmjay_302"
+        )
+        private val LEGACY_DUMMY_CASE_IDS = setOf("case_bs_2026_0001", "case_bs_2026_0002", "case_bs_2026_0003")
+        private val LEGACY_DUMMY_TASK_IDS = setOf("task_vet_buffalo", "task_helper_crop")
+        private val LEGACY_DUMMY_SMS_IDS = setOf("sms_seed_renewal_7d", "sms_seed_crop_deadline", "sms_seed_buffalo_reminder")
+        private val LEGACY_DUMMY_AUDIT_IDS = setOf("audit_seed_1")
+
         fun createLocalWorkspace(
             context: Context,
             userId: String = "local_bima_workspace"
@@ -117,8 +126,9 @@ class BimaSaathiRepository private constructor(
                 appContext = context.applicationContext,
                 initialNowEpochMs = nowMs
             )
-            // Seed synchronously so first Compose frame always renders rich data immediately
-            repo.seedInMemoryOnly(nowMs)
+            // Real-data workspace: keep ONLY factual official government scheme reference checklists;
+            // zero dummy families, policies, cases, tasks, SMS, or documents.
+            repo._checklists.value = DemoSeedData.seedChecklists(userId)
             repo.loadOrInitializeLocalWorkspace()
             return repo
         }
@@ -141,24 +151,7 @@ class BimaSaathiRepository private constructor(
         _tasks.value = DemoSeedData.seedTasks(currentUserId)
         _smsMessages.value = DemoSeedData.seedSmsMessages(currentUserId, nowMs)
         _auditLogs.value = DemoSeedData.seedAuditLogs(currentUserId, nowMs)
-        _generatedDocuments.value = seedInitialDocuments(nowMs)
-    }
-
-    private fun seedInitialDocuments(nowMs: Long): List<GeneratedDocumentRecord> {
-        val today = DemoSeedData.formatIsoDate(nowMs)
-        return _cases.value.take(3).mapIndexed { index, claimCase ->
-            GeneratedDocumentRecord(
-                id = "doc_seed_${claimCase.caseNumber}",
-                caseId = claimCase.id,
-                title = "${claimCase.caseNumber} • Claim Packet",
-                subtitle = claimCase.claimType,
-                schemeCode = claimCase.schemeCode,
-                filePath = "",
-                createdDateLabel = today,
-                createdEpochMs = nowMs - (index * 3_600_000L),
-                helperApproved = claimCase.helperApproved
-            )
-        }
+        _generatedDocuments.value = emptyList()
     }
 
     private fun loadOrInitializeLocalWorkspace() {
@@ -172,6 +165,7 @@ class BimaSaathiRepository private constructor(
                     val savedLang = prefs[KEY_PREFERRED_LANG]?.let { AppLanguage.fromCode(it) }
                     val savedDropped = prefs[KEY_DROPPED_CALL]?.let { parseDroppedCall(it) }
 
+                    var cleanedLegacyDummy = false
                     synchronized(restoreGuardLock) {
                         if (localMutatedBeforeRestore) return@synchronized
                         _hasChosenLanguage.value = chosen
@@ -182,14 +176,14 @@ class BimaSaathiRepository private constructor(
                             _droppedCall.value = savedDropped
                         }
                         if (!savedWorkspace.isNullOrBlank()) {
-                            restoreWorkspaceFromJson(savedWorkspace)
+                            cleanedLegacyDummy = restoreWorkspaceFromJson(savedWorkspace)
                         }
                     }
-                    if (savedWorkspace.isNullOrBlank() && !localMutatedBeforeRestore) {
+                    if ((savedWorkspace.isNullOrBlank() || cleanedLegacyDummy) && !localMutatedBeforeRestore) {
                         persistWorkspaceSnapshotUnlocked(ctx)
                     }
                 } catch (e: Exception) {
-                    Log.w(TAG, "Local workspace load failed, keeping seeded data: ${e.message}")
+                    Log.w(TAG, "Local workspace load failed: ${e.message}")
                 }
             }
         }
@@ -218,8 +212,8 @@ class BimaSaathiRepository private constructor(
 
     suspend fun updateUserProfile(profile: UserProfileRecord): Result<UserProfileRecord> {
         val normalized = profile.copy(
-            fullName = profile.fullName.trim().ifBlank { "Anand Rao" }.take(120),
-            village = profile.village.trim().ifBlank { "Suryapet Palli" }.take(120),
+            fullName = profile.fullName.trim().take(120),
+            village = profile.village.trim().take(120),
             district = profile.district.trim().take(120),
             aadhaarNumber = profile.aadhaarNumber.filter { it.isDigit() }.take(12),
             aadhaarLinkedMobile = profile.aadhaarLinkedMobile.filter { it.isDigit() }.takeLast(10),
@@ -232,37 +226,67 @@ class BimaSaathiRepository private constructor(
             _userProfile.value = normalized
         }
 
-        // Keep primary family and policy synchronized with profile updates
-        val famList = _families.value
-        val targetFam = famList.firstOrNull { it.id == "fam_en_anand" } ?: famList.firstOrNull()
-        if (targetFam != null) {
-            val updatedFam = targetFam.copy(
-                headName = normalized.fullName,
-                village = normalized.village,
-                district = normalized.district.ifBlank { targetFam.district },
-                registeredMobile = normalized.aadhaarLinkedMobile.ifBlank { targetFam.registeredMobile },
-                language = _preferredLanguage.value.code
-            )
-            _families.value = famList.map { if (it.id == targetFam.id) updatedFam else it }
-
-            val matchingPolicy = _policies.value.firstOrNull { it.familyId == targetFam.id }
-            if (matchingPolicy != null && normalized.policyNumber.isNotBlank()) {
-                val updatedPolicy = matchingPolicy.copy(
-                    memberName = normalized.fullName,
-                    insurer = normalized.insuranceProvider.ifBlank { matchingPolicy.insurer },
-                    schemeName = normalized.policyType.ifBlank { matchingPolicy.schemeName },
-                    policyNumber = normalized.policyNumber
+        // Keep primary real family & policy synchronized with user's entered profile
+        if (normalized.fullName.isNotBlank() || normalized.village.isNotBlank() || normalized.aadhaarLinkedMobile.isNotBlank()) {
+            val famList = _families.value
+            val targetFam = famList.firstOrNull { it.id == "fam_self" } ?: famList.firstOrNull()
+            val updatedFam = if (targetFam != null) {
+                targetFam.copy(
+                    headName = normalized.fullName.ifBlank { targetFam.headName },
+                    village = normalized.village.ifBlank { targetFam.village },
+                    district = normalized.district.ifBlank { targetFam.district },
+                    registeredMobile = normalized.aadhaarLinkedMobile.ifBlank { targetFam.registeredMobile },
+                    language = _preferredLanguage.value.code
                 )
-                _policies.value = _policies.value.map { if (it.id == matchingPolicy.id) updatedPolicy else it }
+            } else {
+                FamilyRecord(
+                    id = "fam_self",
+                    userId = currentUserId,
+                    headName = normalized.fullName,
+                    village = normalized.village,
+                    district = normalized.district,
+                    language = _preferredLanguage.value.code,
+                    registeredMobile = normalized.aadhaarLinkedMobile,
+                    consentRecorded = true
+                )
+            }
+            _families.value = famList.filterNot { it.id == updatedFam.id } + updatedFam
+
+            if (normalized.policyNumber.isNotBlank()) {
+                val matchingPolicy = _policies.value.firstOrNull {
+                    it.policyNumber.equals(normalized.policyNumber, ignoreCase = true) || it.id == "pol_self"
+                }
+                val updatedPolicy = if (matchingPolicy != null) {
+                    matchingPolicy.copy(
+                        familyId = updatedFam.id,
+                        memberName = normalized.fullName.ifBlank { matchingPolicy.memberName },
+                        insurer = normalized.insuranceProvider.ifBlank { matchingPolicy.insurer },
+                        schemeName = normalized.policyType.ifBlank { matchingPolicy.schemeName },
+                        policyNumber = normalized.policyNumber
+                    )
+                } else {
+                    PolicyRecord(
+                        id = "pol_self",
+                        userId = currentUserId,
+                        familyId = updatedFam.id,
+                        memberName = normalized.fullName,
+                        insurer = normalized.insuranceProvider,
+                        schemeCode = "K",
+                        schemeName = normalized.policyType,
+                        policyNumber = normalized.policyNumber,
+                        humanConfirmed = true
+                    )
+                }
+                _policies.value = _policies.value.filterNot { it.id == updatedPolicy.id } + updatedPolicy
             }
         }
 
         addAuditLog(
             AuditLogEntry(
                 action = "UPDATE_USER_PROFILE",
-                actor = normalized.fullName,
+                actor = normalized.fullName.ifBlank { "Claimant" },
                 targetId = "profile_self",
-                summary = "Updated profile mobile (${normalized.aadhaarLinkedMobile.takeLast(4)}) & policy ${normalized.policyNumber}.",
+                summary = "Updated profile details and policy ${normalized.policyNumber.ifBlank { "(none)" }}.",
                 timestampLabel = DemoSeedData.formatIsoDate(_simulatedNowEpochMs.value)
             )
         )
@@ -272,7 +296,7 @@ class BimaSaathiRepository private constructor(
 
     suspend fun recordGeneratedDocument(doc: GeneratedDocumentRecord) {
         val updated = listOf(doc) + _generatedDocuments.value.filterNot { it.id == doc.id }
-        _generatedDocuments.value = updated.take(30)
+        _generatedDocuments.value = updated.take(100)
         persistWorkspaceSnapshot()
     }
 
@@ -285,7 +309,15 @@ class BimaSaathiRepository private constructor(
         _isSeeding.value = true
         return try {
             _simulatedNowEpochMs.value = nowMs
-            seedInMemoryOnly(nowMs)
+            _checklists.value = DemoSeedData.seedChecklists(currentUserId)
+            _families.value = emptyList()
+            _policies.value = emptyList()
+            _cases.value = emptyList()
+            _tasks.value = emptyList()
+            _smsMessages.value = emptyList()
+            _auditLogs.value = emptyList()
+            _generatedDocuments.value = emptyList()
+            _userProfile.value = UserProfileRecord()
             clearDroppedCall()
             persistWorkspaceSnapshot()
             Result.success(Unit)
@@ -618,42 +650,98 @@ class BimaSaathiRepository private constructor(
         }
     }
 
-    private fun restoreWorkspaceFromJson(raw: String) {
+    private fun isLegacyDummyProfile(p: UserProfileRecord): Boolean {
+        return p.fullName.equals("Anand Rao", ignoreCase = true) &&
+            p.village.equals("Suryapet Palli", ignoreCase = true) &&
+            p.aadhaarNumber == "482910345612" &&
+            p.policyNumber.equals("PMFBY-TS-2026-88421", ignoreCase = true)
+    }
+
+    /**
+     * Restores real workspace data while stripping any legacy dummy seed items from earlier versions.
+     * Returns true if legacy dummy data was removed and the cleaned snapshot should be re-persisted.
+     */
+    private fun restoreWorkspaceFromJson(raw: String): Boolean {
         val root = JSONObject(raw)
         val nowMs = root.optLong("simulatedNowEpochMs", _simulatedNowEpochMs.value)
-        val restoredProfile = root.optJSONObject("userProfile")?.let(::jsonToProfile)
-        val restoredDocs = root.optJSONArray("generatedDocuments")?.let { arr ->
+        val rawProfile = root.optJSONObject("userProfile")?.let(::jsonToProfile)
+        var cleanedDummy = false
+        val restoredProfile = when {
+            rawProfile == null -> null
+            isLegacyDummyProfile(rawProfile) -> {
+                cleanedDummy = true
+                UserProfileRecord()
+            }
+            else -> rawProfile
+        }
+
+        val rawDocs = root.optJSONArray("generatedDocuments")?.let { arr ->
             (0 until arr.length()).map { jsonToDoc(arr.getJSONObject(it)) }
         }
-        val restoredFamilies = root.optJSONArray("families")?.let { arr ->
+        val restoredDocs = rawDocs?.filterNot { it.id.startsWith("doc_seed_") }
+        if (rawDocs != null && restoredDocs != null && restoredDocs.size != rawDocs.size) {
+            cleanedDummy = true
+        }
+
+        val rawFamilies = root.optJSONArray("families")?.let { arr ->
             (0 until arr.length()).map { jsonToFamily(arr.getJSONObject(it)) }
         }
-        val restoredPolicies = root.optJSONArray("policies")?.let { arr ->
+        val restoredFamilies = rawFamilies?.filterNot { it.id in LEGACY_DUMMY_FAMILY_IDS }
+        if (rawFamilies != null && restoredFamilies != null && restoredFamilies.size != rawFamilies.size) {
+            cleanedDummy = true
+        }
+
+        val rawPolicies = root.optJSONArray("policies")?.let { arr ->
             (0 until arr.length()).map { jsonToPolicy(arr.getJSONObject(it)) }
         }
-        val restoredCases = root.optJSONArray("cases")?.let { arr ->
+        val restoredPolicies = rawPolicies?.filterNot { it.id in LEGACY_DUMMY_POLICY_IDS }
+        if (rawPolicies != null && restoredPolicies != null && restoredPolicies.size != rawPolicies.size) {
+            cleanedDummy = true
+        }
+
+        val rawCases = root.optJSONArray("cases")?.let { arr ->
             (0 until arr.length()).map { jsonToCase(arr.getJSONObject(it)) }
                 .sortedByDescending { it.caseNumber }
         }
+        val restoredCases = rawCases?.filterNot { it.id in LEGACY_DUMMY_CASE_IDS }
+        if (rawCases != null && restoredCases != null && restoredCases.size != rawCases.size) {
+            cleanedDummy = true
+        }
+
         val restoredChecklists = root.optJSONArray("checklists")?.let { arr ->
             (0 until arr.length()).map { jsonToChecklist(arr.getJSONObject(it)) }
         }
-        val restoredTasks = root.optJSONArray("tasks")?.let { arr ->
+
+        val rawTasks = root.optJSONArray("tasks")?.let { arr ->
             (0 until arr.length()).map { jsonToTask(arr.getJSONObject(it)) }
                 .sortedByDescending { it.priorityUrgent }
         }
-        val restoredSms = root.optJSONArray("smsMessages")?.let { arr ->
+        val restoredTasks = rawTasks?.filterNot { it.id in LEGACY_DUMMY_TASK_IDS }
+        if (rawTasks != null && restoredTasks != null && restoredTasks.size != rawTasks.size) {
+            cleanedDummy = true
+        }
+
+        val rawSms = root.optJSONArray("smsMessages")?.let { arr ->
             (0 until arr.length()).map { jsonToSms(arr.getJSONObject(it)) }
         }
-        val restoredLogs = root.optJSONArray("auditLogs")?.let { arr ->
+        val restoredSms = rawSms?.filterNot { it.id in LEGACY_DUMMY_SMS_IDS }
+        if (rawSms != null && restoredSms != null && restoredSms.size != rawSms.size) {
+            cleanedDummy = true
+        }
+
+        val rawLogs = root.optJSONArray("auditLogs")?.let { arr ->
             (0 until arr.length()).map { jsonToAudit(arr.getJSONObject(it)) }
+        }
+        val restoredLogs = rawLogs?.filterNot { it.id in LEGACY_DUMMY_AUDIT_IDS }
+        if (rawLogs != null && restoredLogs != null && restoredLogs.size != rawLogs.size) {
+            cleanedDummy = true
         }
 
         synchronized(restoreGuardLock) {
-            if (localMutatedBeforeRestore) return
+            if (localMutatedBeforeRestore) return cleanedDummy
             _simulatedNowEpochMs.value = nowMs
             if (restoredProfile != null) _userProfile.value = restoredProfile
-            if (!restoredDocs.isNullOrEmpty()) _generatedDocuments.value = restoredDocs
+            if (restoredDocs != null) _generatedDocuments.value = restoredDocs
             if (restoredFamilies != null) _families.value = restoredFamilies
             if (restoredPolicies != null) _policies.value = restoredPolicies
             if (restoredCases != null) _cases.value = restoredCases
@@ -662,6 +750,7 @@ class BimaSaathiRepository private constructor(
             if (restoredSms != null) _smsMessages.value = restoredSms
             if (restoredLogs != null) _auditLogs.value = restoredLogs
         }
+        return cleanedDummy
     }
 
     private fun profileToJson(p: UserProfileRecord): JSONObject = JSONObject().apply {
@@ -676,14 +765,14 @@ class BimaSaathiRepository private constructor(
     }
 
     private fun jsonToProfile(o: JSONObject): UserProfileRecord = UserProfileRecord(
-        fullName = o.optString("fullName", "Anand Rao"),
-        village = o.optString("village", "Suryapet Palli"),
-        district = o.optString("district", "Nalgonda"),
-        aadhaarNumber = o.optString("aadhaarNumber", "482910345612"),
-        aadhaarLinkedMobile = o.optString("aadhaarLinkedMobile", "9876543210"),
-        insuranceProvider = o.optString("insuranceProvider", "Agriculture Insurance Company of India (PMFBY)"),
-        policyType = o.optString("policyType", "PMFBY Crop & Livestock Protection"),
-        policyNumber = o.optString("policyNumber", "PMFBY-TS-2026-88421")
+        fullName = o.optString("fullName", ""),
+        village = o.optString("village", ""),
+        district = o.optString("district", ""),
+        aadhaarNumber = o.optString("aadhaarNumber", ""),
+        aadhaarLinkedMobile = o.optString("aadhaarLinkedMobile", ""),
+        insuranceProvider = o.optString("insuranceProvider", ""),
+        policyType = o.optString("policyType", ""),
+        policyNumber = o.optString("policyNumber", "")
     )
 
     private fun docToJson(d: GeneratedDocumentRecord): JSONObject = JSONObject().apply {
@@ -696,6 +785,11 @@ class BimaSaathiRepository private constructor(
         put("createdDateLabel", d.createdDateLabel)
         put("createdEpochMs", d.createdEpochMs)
         put("helperApproved", d.helperApproved)
+        put("mimeType", d.mimeType)
+        put("sourceType", d.sourceType)
+        put("sourceEmail", d.sourceEmail)
+        put("extractedSummary", d.extractedSummary)
+        put("policyNumber", d.policyNumber)
     }
 
     private fun jsonToDoc(o: JSONObject): GeneratedDocumentRecord = GeneratedDocumentRecord(
@@ -707,7 +801,12 @@ class BimaSaathiRepository private constructor(
         filePath = o.optString("filePath"),
         createdDateLabel = o.optString("createdDateLabel"),
         createdEpochMs = o.optLong("createdEpochMs", 0L),
-        helperApproved = o.optBoolean("helperApproved", false)
+        helperApproved = o.optBoolean("helperApproved", false),
+        mimeType = o.optString("mimeType", "application/pdf"),
+        sourceType = o.optString("sourceType", "CLAIM_PACKET"),
+        sourceEmail = o.optString("sourceEmail", ""),
+        extractedSummary = o.optString("extractedSummary", ""),
+        policyNumber = o.optString("policyNumber", "")
     )
 
     private fun JSONArray?.toStringList(): List<String> =
@@ -875,7 +974,7 @@ class BimaSaathiRepository private constructor(
         documentStatuses = o.optJSONObject("documentStatuses").toStringMap(),
         deadlineEpochMs = o.optLong("deadlineEpochMs", 0L),
         deadlineLabel = o.optString("deadlineLabel"),
-        assignedHelper = o.optString("assignedHelper", "Meera Reddy"),
+        assignedHelper = o.optString("assignedHelper", ""),
         assignedVerifier = o.optString("assignedVerifier"),
         submissionChannel = o.optString("submissionChannel"),
         insurerReferenceNumber = o.optString("insurerReferenceNumber"),

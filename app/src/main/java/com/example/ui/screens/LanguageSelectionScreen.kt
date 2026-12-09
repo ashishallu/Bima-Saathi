@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -45,13 +43,15 @@ import com.example.data.seed.LocalizedCopy
 import com.example.ui.components.GlassAmbientBackground
 import com.example.ui.components.GlassCard
 import com.example.ui.components.MonumentSilhouette
-import com.example.ui.theme.RoyalBluePrimary
+import com.example.ui.theme.CoolSilverText
+import com.example.ui.theme.IceWhiteText
+import com.example.ui.theme.PeriwinkleAccent
+import com.example.ui.theme.PlatinumInk
+import com.example.ui.theme.PlatinumPillFill
 import com.example.ui.theme.fontFamilyForScript
 
 /**
- * First-launch 6-language selection screen modeled closely after the reference UI:
- * Royal-blue header bar, frosted glass language radio cards with regional monuments
- * (Hindi, Telugu, Tamil, English, Marathi, Kannada), and bottom Continue button.
+ * First-launch 6-language onboarding screen styled in the cohesive Industrial Dark Liquid Glass theme.
  */
 @Composable
 fun LanguageSelectionScreen(
@@ -61,65 +61,55 @@ fun LanguageSelectionScreen(
     var selectedLanguage by remember { mutableStateOf(initialSelected) }
     val activeFont = fontFamilyForScript(selectedLanguage.code)
 
-    GlassAmbientBackground {
+    GlassAmbientBackground(orbCenterYFraction = 0.40f) {
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Royal Blue Top Header Band matching the attached visual style
-            Box(
+            // Editorial Dark Liquid Glass Header
+            Column(
                 modifier = Modifier
+                    .widthIn(max = 600.dp)
                     .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color(0xFF1565C0), Color(0xFF1E75D8))
-                        )
-                    )
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 20.dp, vertical = 22.dp)
+                    .padding(horizontal = 20.dp, vertical = 18.dp)
             ) {
-                Column(modifier = Modifier.widthIn(max = 600.dp)) {
-                    Text(
-                        text = LocalizedCopy.chooseLanguageHeader(selectedLanguage),
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontFamily = activeFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 23.sp
-                        ),
-                        color = Color.White
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "${LocalizedCopy.homeTitle(selectedLanguage)} • ${LocalizedCopy.ngoName(selectedLanguage)}",
-                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = activeFont),
-                        color = Color.White.copy(alpha = 0.88f)
-                    )
-                }
+                Text(
+                    text = LocalizedCopy.chooseLanguageHeader(selectedLanguage),
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontFamily = activeFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 25.sp
+                    ),
+                    color = IceWhiteText
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "${LocalizedCopy.homeTitle(selectedLanguage)} • ${LocalizedCopy.ngoName(selectedLanguage)}",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = activeFont,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    color = PeriwinkleAccent
+                )
             }
 
-            // Scrollable Language List
+            // Scrollable Smoked-Glass Language Radio Cards
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .widthIn(max = 600.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = "Choose Language",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-
-                // Exact ordered languages: Hindi, Telugu, Tamil, English, Marathi, Kannada
                 AppLanguage.entries.forEach { lang ->
                     val isSelected = selectedLanguage == lang
                     val cardFont = fontFamilyForScript(lang.code)
 
                     GlassCard(
-                        cornerRadius = 16.dp,
+                        cornerRadius = 20.dp,
                         elevated = isSelected,
                         onClick = { selectedLanguage = lang },
                         modifier = Modifier
@@ -127,9 +117,9 @@ fun LanguageSelectionScreen(
                             .testTag("first_lang_card_${lang.code.lowercase()}")
                     ) {
                         Surface(
-                            color = if (isSelected) RoyalBluePrimary.copy(alpha = 0.08f) else Color.Transparent,
-                            border = if (isSelected) BorderStroke(1.8.dp, RoyalBluePrimary) else null,
-                            shape = RoundedCornerShape(16.dp),
+                            color = if (isSelected) PeriwinkleAccent.copy(alpha = 0.14f) else Color.Transparent,
+                            border = if (isSelected) BorderStroke(1.5.dp, PeriwinkleAccent.copy(alpha = 0.85f)) else null,
+                            shape = RoundedCornerShape(20.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -142,8 +132,8 @@ fun LanguageSelectionScreen(
                                     selected = isSelected,
                                     onClick = { selectedLanguage = lang },
                                     colors = RadioButtonDefaults.colors(
-                                        selectedColor = RoyalBluePrimary,
-                                        unselectedColor = MaterialTheme.colorScheme.outline
+                                        selectedColor = PeriwinkleAccent,
+                                        unselectedColor = CoolSilverText.copy(alpha = 0.65f)
                                     ),
                                     modifier = Modifier.testTag("first_lang_radio_${lang.code.lowercase()}")
                                 )
@@ -156,63 +146,59 @@ fun LanguageSelectionScreen(
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 20.sp
                                         ),
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = IceWhiteText
                                     )
                                     Text(
                                         text = lang.displayName,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = CoolSilverText
                                     )
                                 }
                                 MonumentSilhouette(
                                     language = lang,
                                     tint = if (isSelected) {
-                                        RoyalBluePrimary.copy(alpha = 0.45f)
+                                        PeriwinkleAccent.copy(alpha = 0.55f)
                                     } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f)
+                                        Color.White.copy(alpha = 0.22f)
                                     }
                                 )
                             }
                         }
                     }
                 }
+                Spacer(Modifier.height(10.dp))
             }
 
-            // Bottom Pinned Continue Button
-            Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                tonalElevation = 4.dp,
-                modifier = Modifier.fillMaxWidth()
+            // Bottom Floating Pearl-White Pill Continue CTA
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
+                Button(
+                    onClick = { onContinue(selectedLanguage) },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PlatinumPillFill,
+                        contentColor = PlatinumInk
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp),
                     modifier = Modifier
+                        .widthIn(max = 600.dp)
                         .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    contentAlignment = Alignment.Center
+                        .height(56.dp)
+                        .testTag("language_continue_button")
                 ) {
-                    Button(
-                        onClick = { onContinue(selectedLanguage) },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = RoyalBluePrimary,
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier
-                            .widthIn(max = 600.dp)
-                            .fillMaxWidth()
-                            .height(54.dp)
-                            .testTag("language_continue_button")
-                    ) {
-                        Text(
-                            text = LocalizedCopy.continueLabel(selectedLanguage),
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = activeFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 17.sp
-                            )
+                    Text(
+                        text = LocalizedCopy.continueLabel(selectedLanguage),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = activeFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp
                         )
-                    }
+                    )
                 }
             }
         }

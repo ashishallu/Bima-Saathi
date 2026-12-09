@@ -208,6 +208,25 @@ service cloud.firestore {
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
+    function isValidGeneratedDocument(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 240 &&
+             (!('caseId' in data) || (data.caseId is string && data.caseId.size() <= 128)) &&
+             (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 300)) &&
+             (!('schemeCode' in data) || (data.schemeCode is string && data.schemeCode.size() <= 20)) &&
+             (!('filePath' in data) || (data.filePath is string && data.filePath.size() <= 500)) &&
+             (!('createdDateLabel' in data) || (data.createdDateLabel is string && data.createdDateLabel.size() <= 40)) &&
+             (!('createdEpochMs' in data) || (data.createdEpochMs is int && data.createdEpochMs >= 0)) &&
+             data.helperApproved is bool &&
+             (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 100)) &&
+             (!('sourceType' in data) || (data.sourceType is string && data.sourceType.size() <= 60)) &&
+             (!('sourceEmail' in data) || (data.sourceEmail is string && data.sourceEmail.size() <= 240)) &&
+             (!('extractedSummary' in data) || (data.extractedSummary is string && data.extractedSummary.size() <= 2000)) &&
+             (!('policyNumber' in data) || (data.policyNumber is string && data.policyNumber.size() <= 100)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
       allow list: if isOwner(userId);
@@ -322,6 +341,21 @@ service cloud.firestore {
                          isValidAuditLog(incoming(), userId);
         allow update: if false;
         allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /documents/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(docId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'helperApproved', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'caseId', 'title', 'subtitle', 'schemeCode', 'filePath', 'createdDateLabel', 'createdEpochMs', 'helperApproved', 'mimeType', 'sourceType', 'sourceEmail', 'extractedSummary', 'policyNumber', 'createdAt', 'updatedAt']) &&
+                         isValidGeneratedDocument(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(docId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidGeneratedDocument(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['caseId', 'title', 'subtitle', 'schemeCode', 'filePath', 'createdDateLabel', 'createdEpochMs', 'helperApproved', 'mimeType', 'sourceType', 'sourceEmail', 'extractedSummary', 'policyNumber', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(docId);
       }
     }
   }

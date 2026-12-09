@@ -2,4 +2,5 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="claim_pdfs" path="pdfs/" />
     <files-path name="claim_files" path="pdfs/" />
+    <files-path name="claim_documents" path="claim_documents/" />
 </paths>

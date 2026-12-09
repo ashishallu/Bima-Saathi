@@ -1344,67 +1344,21 @@ class HelplineEngine(
         return ToolResult(true, "Consent recorded ($consentType = $granted).")
     }
 
-    suspend fun end_call_summary(): ToolResult {
+    suspend fun endCallCleanly() {
         val cur = _state.value
-        val activeCase = repository.cases.value.firstOrNull { it.id == cur.activeCaseId }
-        val lang = cur.language
-        val missing = activeCase?.documentStatuses?.filterValues { it == "MISSING" }?.keys?.joinToString(", ") ?: "None"
-        val summary = when (lang) {
-            AppLanguage.EN -> buildString {
-                append("Call Summary:\n")
-                append("• What was done: Discussed ${activeCase?.caseNumber ?: "general guidance / intake"}.\n")
-                append("• Needed next: ${if (activeCase != null) "Upload/bring missing papers ($missing)" else "Confirm details with helper if needed"}.\n")
-                append("• By when: ${activeCase?.deadlineLabel ?: "At your earliest convenience"}.\n")
-                append("• Who will act: You (family) and NGO helper Meera Reddy.")
-            }
-            AppLanguage.HI -> buildString {
-                append("कॉल सारांश:\n")
-                append("• क्या हुआ: ${activeCase?.caseNumber ?: "सामान्य मार्गदर्शन / जानकारी"} पर बात हुई।\n")
-                append("• आगे क्या चाहिए: ${if (activeCase != null) "बाकी कागज़ ($missing) जमा करें" else "ज़रूरत हो तो मददगार से पुष्टि करें"}।\n")
-                append("• कब तक: ${activeCase?.deadlineLabel ?: "जल्द से जल्द"}।\n")
-                append("• कौन कदम उठाएगा: आपका परिवार और NGO मददगार मीरा रेड्डी।")
-            }
-            AppLanguage.TE -> buildString {
-                append("కాల్ సారాంశం:\n")
-                append("• ఏమి జరిగింది: ${activeCase?.caseNumber ?: "సాధారణ మార్గదర్శనం / నమోదు"} గురించి చర్చించబడింది.\n")
-                append("• తదుపరి అవసరం: ${if (activeCase != null) "మిగిలిన పత్రాలు ($missing) సిద్ధం చేయండి" else "అవసరమైతే సహాయకుడితో నిర్ధారించండి"}.\n")
-                append("• ఎప్పటిలోపు: ${activeCase?.deadlineLabel ?: "వీలైనంత త్వరగా"}.\n")
-                append("• ఎవరు చర్య తీసుకుంటారు: మీ కుటుంబం మరియు NGO సహాయకురాలు మీరా రెడ్డి.")
-            }
-            AppLanguage.TA -> buildString {
-                append("அழைப்புச் சுருக்கம்:\n")
-                append("• செய்யப்பட்டது: ${activeCase?.caseNumber ?: "பொது வழிகாட்டுதல்"} பற்றிப் பேசப்பட்டது.\n")
-                append("• அடுத்து தேவை: ${if (activeCase != null) "விடுபட்ட ஆவணங்கள் ($missing)" else "தேவையானால் உதவியாளரிடம் உறுதிப்படுத்தவும்"}.\n")
-                append("• கால அளவு: ${activeCase?.deadlineLabel ?: "விரைவில்"}.\n")
-                append("• யார் செயல்படுவார்கள்: உங்கள் குடும்பம் மற்றும் NGO உதவியாளர் மீரா ரெட்டி.")
-            }
-            AppLanguage.KN -> buildString {
-                append("ಕರೆ ಸಾರಾಂಶ:\n")
-                append("• ಏನು ಮಾಡಲಾಯಿತು: ${activeCase?.caseNumber ?: "ಸಾಮಾನ್ಯ ಮಾರ್ಗದರ್ಶನ"} ಕುರಿತು ಚರ್ಚಿಸಲಾಯಿತು.\n")
-                append("• ಮುಂದೆ ಬೇಕಾಗಿರುವುದು: ${if (activeCase != null) "ಬಾಕಿ ದಾಖಲೆಗಳು ($missing) ಸಿದ್ಧಪಡಿಸಿ" else "ಅಗತ್ಯವಿದ್ದರೆ ಸಹಾಯಕರೊಂದಿಗೆ ದೃಢೀಕರಿಸಿ"}.\n")
-                append("• ಯಾವಾಗ: ${activeCase?.deadlineLabel ?: "ಶೀಘ್ರದಲ್ಲಿ"}.\n")
-                append("• ಯಾರು ಕ್ರಮ ಕೈಗೊಳ್ಳುತ್ತಾರೆ: ನಿಮ್ಮ ಕುಟುಂಬ ಮತ್ತು NGO ಸಹಾಯಕಿ ಮೀರಾ ರೆಡ್ಡಿ.")
-            }
-            AppLanguage.MR -> buildString {
-                append("कॉल सारांश:\n")
-                append("• काय केले: ${activeCase?.caseNumber ?: "सामान्य मार्गदर्शन"} यावर चर्चा झाली.\n")
-                append("• पुढे काय हवे: ${if (activeCase != null) "उरलेली कागदपत्रे ($missing) तयार ठेवा" else "गरज असल्यास मदतनीसाशी खात्री करा"}.\n")
-                append("• कधीपर्यंत: ${activeCase?.deadlineLabel ?: "लवकरात लवकर"}.\n")
-                append("• कोण पुढे काम करेल: तुमचे कुटुंब आणि NGO मदतनीस मीरा रेड्डी.")
-            }
-        }
-        // Login session ends when call ends!
         _state.value = cur.copy(
             step = CallStep.SUMMARY_ENDED,
             callActive = false,
             authenticatedFamilyId = null,
-            pendingOtpCode = "",
-            lastSpokenMessage = summary,
-            transcript = cur.transcript + "Bima Saathi: $summary"
+            pendingOtpCode = ""
         )
         repository.clearDroppedCall()
-        audit("end_call_summary", "Server", cur.activeCaseId ?: "call", "Call ended cleanly; auth session cleared")
-        return ToolResult(true, summary)
+        audit("end_call", "Server", cur.activeCaseId ?: "call", "Call ended cleanly; auth session cleared")
+    }
+
+    suspend fun end_call_summary(): ToolResult {
+        endCallCleanly()
+        return ToolResult(true, "")
     }
 
     // ==================== HELPERS & GUARDS ====================
@@ -1471,6 +1425,73 @@ class HelplineEngine(
     }
 
     /**
+     * Returns true when a spoken or typed natural-language question in MAIN_MENU or QUESTIONS_MODE
+     * should be answered via Gemini's spoken voice advisor (strictly in the selected language and
+     * grounded in the matched verified checklist + live portals), while still keeping Hard Rules,
+     * emergency 112/108, PII guards, menu commands, and Questions-mode privacy isolation deterministic.
+     */
+    fun shouldRouteToGeminiVoiceAnswer(rawInput: String): Boolean {
+        val cur = _state.value
+        if (!cur.callActive) return false
+        if (cur.step != CallStep.MAIN_MENU && cur.step != CallStep.QUESTIONS_MODE) return false
+
+        val input = rawInput.trim()
+        if (input.isBlank()) return false
+        val lower = input.lowercase()
+
+        if (input in listOf("0", "1", "2", "*")) return false
+        if ("talk to a person" in lower || "human" in lower || "helper" in lower ||
+            "मददगार" in input || "సహాయ" in input || "உதவியாளர்" in input || "ಸಹಾಯಕ" in input || "मदतनीस" in input
+        ) return false
+        if (lower in listOf("repeat", "slower", "slow", "go back") ||
+            "दोहरा" in input || "మళ్ళీ" in input || "மீண்டும்" in input || "ಮತ್ತೆ" in input || "पुन्हा" in input ||
+            "धीरे" in input || "నెమ్మది" in input || "மெதுவாக" in input || "ನಿಧಾನ" in input || "हळू" in input ||
+            "पीछे" in input || "వెనక్కి" in input || "பின்" in input || "ಹಿಂದೆ" in input || "मागे" in input
+        ) return false
+
+        if (isEmergencyInput(input) || containsForbiddenBankOrAadhaarAttempt(input) || asksForPayoutGuarantee(input)) {
+            return false
+        }
+        if (asksPersonalInQuestionsMode(lower)) return false
+
+        val wordCount = lower.split(Regex("\\s+")).filter { it.isNotBlank() }.size
+        if (cur.step == CallStep.MAIN_MENU && wordCount <= 3) {
+            if ("question" in lower || "claim" in lower || "policy" in lower ||
+                "जानकारी" in input || "సమాచారం" in input || "கேள்வி" in input || "ಪ್ರಶ್ನೆ" in input || "माहिती" in input ||
+                "क्लेम" in input || "పాలసీ" in input || "பாலிசி" in input || "ಪಾಲಿಸಿ" in input || "पॉलिसी" in input
+            ) {
+                return false
+            }
+        }
+        if ("login" in lower) return false
+        return true
+    }
+
+    fun findChecklistForQuery(rawInput: String): ChecklistRecord? =
+        matchChecklistFromQuery(rawInput.lowercase())
+
+    /**
+     * Replaces the most recent Bima Saathi transcript bubble after language-locked polishing.
+     */
+    fun replaceLastBotTranscript(localizedMessage: String) {
+        val clean = localizedMessage.trim()
+        if (clean.isBlank()) return
+        val cur = _state.value
+        val lastIdx = cur.transcript.indexOfLast { it.startsWith("Bima Saathi:") }
+        val updated = if (lastIdx >= 0) {
+            cur.transcript.toMutableList().apply {
+                this[lastIdx] = "Bima Saathi: $clean"
+            }
+        } else {
+            cur.transcript + "Bima Saathi: $clean"
+        }
+        _state.value = cur.copy(
+            lastSpokenMessage = clean,
+            transcript = updated
+        )
+    }
+
+    /**
      * Records a caller's free-form question turn cleanly before streaming or fetching Gemini Q&A,
      * transitioning MAIN_MENU -> QUESTIONS_MODE to guarantee zero personal data exposure.
      */
@@ -1491,32 +1512,60 @@ class HelplineEngine(
     }
 
     /**
-     * Merges streaming voice transcriptions or appends an authoritative AI turn to the call transcript.
+     * Clears the pre-seeded static greeting bubble when full-duplex Gemini Live connects
+     * so the model's real spoken transcription populates the opening bubble cleanly once.
+     */
+    fun clearPreSeededGreetingForLiveStream() {
+        val cur = _state.value
+        if (cur.transcript.size == 1 && cur.transcript.first().startsWith("Bima Saathi:")) {
+            _state.value = cur.copy(transcript = emptyList())
+        }
+    }
+
+    /**
+     * Merges streaming voice transcriptions or appends an authoritative AI turn to the call transcript,
+     * preserving natural word spacing across subword and word-boundary streaming tokens.
      */
     fun appendLiveTranscript(speaker: String, delta: String) {
-        val clean = delta.trim()
-        if (clean.isEmpty()) return
+        if (delta.isBlank()) return
         val cur = _state.value
         val prefix = "$speaker: "
-        val updatedTranscript = if (cur.transcript.lastOrNull()?.startsWith(prefix) == true &&
-            clean.length < 140 &&
-            !cur.transcript.last().contains('\n')
+        val lastLine = cur.transcript.lastOrNull()
+        val updatedTranscript = if (lastLine != null &&
+            lastLine.startsWith(prefix) &&
+            delta.length < 140 &&
+            !lastLine.contains('\n')
         ) {
-            val existing = cur.transcript.last()
-            val body = existing.removePrefix(prefix)
-            if (body == clean || body.endsWith(" $clean")) {
+            val body = lastLine.removePrefix(prefix)
+            val trimmedDelta = delta.trim()
+            if (body == trimmedDelta || body.endsWith(" $trimmedDelta")) {
                 cur.transcript
             } else {
-                val sep = if (delta.startsWith(" ") || body.isEmpty()) "" else " "
-                cur.transcript.dropLast(1) + "$prefix$body$sep$clean"
+                val firstChar = delta.first()
+                val firstType = Character.getType(firstChar)
+                val isIndicCombining = firstType == Character.NON_SPACING_MARK.toInt() ||
+                    firstType == Character.COMBINING_SPACING_MARK.toInt()
+                val merged = when {
+                    body.isEmpty() -> trimmedDelta
+                    firstChar.isWhitespace() -> "$body ${delta.trimStart()}"
+                    body.last().isWhitespace() -> "$body$delta"
+                    isIndicCombining -> "$body$delta"
+                    firstChar in listOf(',', '.', '?', '!', ':', ';', '\'', ')', '।') -> "$body$delta"
+                    // Subword continuation fragments (e.g. "look" + "ing", "polic" + "ies")
+                    trimmedDelta.length <= 4 &&
+                        trimmedDelta.all { it in 'a'..'z' } &&
+                        body.last() in 'a'..'z' -> "$body$trimmedDelta"
+                    else -> "$body $trimmedDelta"
+                }.replace(Regex(" {2,}"), " ")
+                cur.transcript.dropLast(1) + "$prefix$merged"
             }
         } else {
-            cur.transcript + "$prefix$clean"
+            cur.transcript + "$prefix${delta.trim()}"
         }
         _state.value = cur.copy(
             transcript = updatedTranscript,
             lastSpokenMessage = if (speaker == "Bima Saathi") {
-                updatedTranscript.lastOrNull()?.removePrefix("Bima Saathi: ") ?: clean
+                updatedTranscript.lastOrNull()?.removePrefix("Bima Saathi: ") ?: delta.trim()
             } else cur.lastSpokenMessage
         )
     }
@@ -1543,6 +1592,15 @@ class HelplineEngine(
         return triggers.any { it in lower }
     }
 
+    private fun asksForPayoutGuarantee(text: String): Boolean {
+        val lower = text.lowercase()
+        val triggers = listOf(
+            "guarantee payout", "approve my claim", "will my claim be approved",
+            "पैसा मिलेगा क्या", "డబ్బులు వస్తాయా", "பணம் கிடைக்குமா", "ಹಣ ಸಿಗುತ್ತದೆಯೇ", "पैसे मिळतील का"
+        )
+        return triggers.any { it in lower }
+    }
+
     private fun containsForbiddenBankOrAadhaarAttempt(text: String): Boolean {
         val lower = text.lowercase()
         val hasKeywords = listOf("bank pin", "atm pin", "debit card", "cvv", "bank otp", "aadhaar number").any { it in lower }
@@ -1553,17 +1611,25 @@ class HelplineEngine(
     private fun matchChecklistFromQuery(lower: String): ChecklistRecord? {
         val list = repository.checklists.value
         return when {
-            "pmjjby" in lower || "jeevan jyoti" in lower -> list.firstOrNull { it.schemeCode == "A" }
-            "pmsby" in lower || "suraksha bima" in lower -> list.firstOrNull { it.schemeCode == "B" }
-            "localised" in lower || "hail" in lower || "post-harvest" in lower || "72" in lower || "crop" in lower || "pmfby" in lower || "फसल" in lower || "పంట" in lower ->
+            "pmjjby" in lower || "jeevan jyoti" in lower || "जीवन ज्योति" in lower || "జీవన్ జ్యోతి" in lower ->
+                list.firstOrNull { it.schemeCode == "A" }
+            "pmsby" in lower || "suraksha bima" in lower || "सुरक्षा बीमा" in lower || "సురక్షా బీమా" in lower ->
+                list.firstOrNull { it.schemeCode == "B" }
+            "localised" in lower || "hail" in lower || "post-harvest" in lower || "72" in lower ||
+                "crop" in lower || "pmfby" in lower || "फसल" in lower || "పంట" in lower ||
+                "பயிர்" in lower || "ಬೆಳೆ" in lower || "पीक" in lower ->
                 if ("widespread" in lower || "yield" in lower) list.firstOrNull { it.schemeCode == "D" }
                 else list.firstOrNull { it.schemeCode == "C" }
             "widespread" in lower || "yield" in lower -> list.firstOrNull { it.schemeCode == "D" }
-            "buffalo" in lower || "cattle" in lower || "livestock" in lower || "cow" in lower || "animal" in lower || "भैंस" in lower || "పశు" in lower ->
+            "buffalo" in lower || "cattle" in lower || "livestock" in lower || "cow" in lower ||
+                "animal" in lower || "भैंस" in lower || "पशु" in lower || "పశు" in lower ||
+                "கால்நடை" in lower || "ಜಾನುವಾರು" in lower ->
                 list.firstOrNull { it.schemeCode == "E" }
             "cashless" in lower && "ayushman" !in lower && "pm-jay" !in lower -> list.firstOrNull { it.schemeCode == "F" }
             "reimbursement" in lower || ("health" in lower && "ayushman" !in lower) -> list.firstOrNull { it.schemeCode == "G" }
-            "ayushman" in lower || "pm-jay" in lower || "pmjay" in lower || "14555" in lower -> list.firstOrNull { it.schemeCode == "H" }
+            "ayushman" in lower || "pm-jay" in lower || "pmjay" in lower || "14555" in lower ||
+                "आयुष्मान" in lower || "ఆయుష్మాన్" in lower || "ஆயுஷ்மான்" in lower || "ಆಯುಷ್ಮಾನ್" in lower ->
+                list.firstOrNull { it.schemeCode == "H" }
             "private life" in lower -> list.firstOrNull { it.schemeCode == "I" }
             "personal accident" in lower || "private accident" in lower -> list.firstOrNull { it.schemeCode == "J" }
             "other" in lower || "state scheme" in lower -> list.firstOrNull { it.schemeCode == "K" }

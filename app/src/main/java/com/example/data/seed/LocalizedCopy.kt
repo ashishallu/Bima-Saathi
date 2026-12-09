@@ -446,6 +446,14 @@ object LocalizedCopy {
     }
 
     fun moduleLabel(routeName: String, lang: AppLanguage): String = when (routeName) {
+        "HOME" -> when (lang) {
+            AppLanguage.EN -> "Home"
+            AppLanguage.HI -> "होम"
+            AppLanguage.TE -> "హోమ్"
+            AppLanguage.TA -> "முகப்பு"
+            AppLanguage.KN -> "ಹೋಮ್"
+            AppLanguage.MR -> "होम"
+        }
         "SMS" -> when (lang) {
             AppLanguage.EN -> "Demo SMS"
             AppLanguage.HI -> "डेमो SMS"
@@ -618,8 +626,8 @@ object LocalizedCopy {
     }
 
     fun liveTranscriptTitle(lang: AppLanguage): String = when (lang) {
-        AppLanguage.EN -> "Live Call Transcript (For Caller & Judges)"
-        AppLanguage.HI -> "लाइव कॉल संवाद (लिखित रूप)"
+        AppLanguage.EN -> "Live Call Transcript"
+        AppLanguage.HI -> "लाइव कॉल संवाद"
         AppLanguage.TE -> "లైవ్ కాల్ సంభాషణ"
         AppLanguage.TA -> "நேரலை அழைப்பு உரை"
         AppLanguage.KN -> "ನೇರ ಕರೆ ಸಂಭಾಷಣೆ"
@@ -681,23 +689,29 @@ object LocalizedCopy {
 
     fun selectedLanguageGreeting(lang: AppLanguage): String = when (lang) {
         AppLanguage.EN ->
-            "Namaste, welcome to Bima Saathi Helpline by Prashanti Balamandira Trust. " +
-                "Press 1 for general insurance questions. Press 2 for claims or your saved policy. Press 0 anytime for an NGO helper."
+            "Namaste, welcome to Bima Saathi by Prashanti Balamandira Trust. " +
+                "Say 1 or ask any question for insurance policies, benefits, and enrollment process. " +
+                "Or say 2 to start an insurance claim."
         AppLanguage.HI ->
-            "नमस्ते, प्रशांति बालमंदिरा ट्रस्ट की बीमा साथी हेल्पलाइन में आपका स्वागत है। " +
-                "सामान्य बीमा जानकारी के लिए 1 दबाएं। क्लेम या अपनी पॉलिसी के लिए 2 दबाएं। मददगार से बात करने के लिए 0 दबाएं।"
+            "नमस्ते, प्रशांति बालमंदिरा ट्रस्ट की बीमा साथी वॉइस सेवा में आपका स्वागत है। " +
+                "बीमा योजनाओं, फायदों और प्रक्रिया की जानकारी के लिए 1 बोलें या अपना सवाल पूछें। " +
+                "या बीमा क्लेम शुरू करने के लिए 2 बोलें।"
         AppLanguage.TE ->
-            "నమస్కారం, ప్రశాంతి బాలమందిర ట్రస్ట్ బీమా సాథీ హెల్ప్‌లైన్‌కు స్వాగతం. " +
-                "సాధారణ బీమా ప్రశ్నల కోసం 1 నొక్కండి. మీ క్లెయిమ్ లేదా పాలసీ కోసం 2 నొక్కండి. NGO సహాయకుడి కోసం 0 నొక్కండి."
+            "నమస్కారం, ప్రశాంతి బాలమందిర ట్రస్ట్ బీమా సాథీ వాయిస్ సహాయానికి స్వాగతం. " +
+                "బీమా పాలసీలు, లాభాలు మరియు ప్రక్రియ కోసం 1 చెప్పండి లేదా మీ ప్రశ్న అడగండి. " +
+                "లేదా బీమా క్లెయిమ్ ప్రారంభించడానికి 2 చెప్పండి."
         AppLanguage.TA ->
-            "வணக்கம், பிரசாந்தி பாலமந்திர அறக்கட்டளையின் பீமா சாத்தி ஹெல்ப்லைனுக்கு வரவேற்கிறோம். " +
-                "பொதுவான காப்பீட்டு கேள்விகளுக்கு 1 அழுத்தவும். கோரிக்கை அல்லது உங்கள் பாலிசிக்கு 2 அழுத்தவும். உதவியாளருக்கு 0 அழுத்தவும்."
+            "வணக்கம், பிரசாந்தி பாலமந்திர அறக்கட்டளையின் பீமா சாத்தி குரல் சேவைக்கு வரவேற்கிறோம். " +
+                "காப்பீட்டுத் திட்டங்கள், நன்மைகள் மற்றும் செயல்முறைக்கு 1 என்று சொல்லுங்கள் அல்லது உங்கள் கேள்வியைக் கேளுங்கள். " +
+                "அல்லது காப்பீட்டுக் கோரிக்கையைத் தொடங்க 2 என்று சொல்லுங்கள்."
         AppLanguage.KN ->
-            "ನಮಸ್ಕಾರ, ಪ್ರಶಾಂತಿ ಬಾಲಮಂದಿರ ಟ್ರಸ್ಟ್‌ನ ಬೀಮಾ ಸಾಥಿ ಹೆಲ್ಪ್‌ಲೈನ್‌ಗೆ ಸ್ವಾಗತ. " +
-                "ಸಾಮಾನ್ಯ ವಿಮಾ ಪ್ರಶ್ನೆಗಳಿಗೆ 1 ಒತ್ತಿರಿ. ನಿಮ್ಮ ಕ್ಲೈಮ್ ಅಥವಾ ಪಾಲಿಸಿಗಾಗಿ 2 ಒತ್ತಿರಿ. ಸಹಾಯಕರಿಗಾಗಿ 0 ಒತ್ತಿರಿ."
+            "ನಮಸ್ಕಾರ, ಪ್ರಶಾಂತಿ ಬಾಲಮಂದಿರ ಟ್ರಸ್ಟ್‌ನ ಬೀಮಾ ಸಾಥಿ ಧ್ವನಿ ಸೇವೆಗೆ ಸ್ವಾಗತ. " +
+                "ವಿಮಾ ಯೋಜನೆಗಳು, ಲಾಭಗಳು ಮತ್ತು ಪ್ರಕ್ರಿಯೆಗಾಗಿ 1 ಎಂದು ಹೇಳಿ ಅಥವಾ ನಿಮ್ಮ ಪ್ರಶ್ನೆ ಕೇಳಿ. " +
+                "ಅಥವಾ ವಿಮಾ ಕ್ಲೈಮ್ ಪ್ರಾರಂಭಿಸಲು 2 ಎಂದು ಹೇಳಿ."
         AppLanguage.MR ->
-            "नमस्कार, प्रशांती बालमंदिरा ट्रस्टच्या विमा साथी हेल्पलाइनवर तुमचे स्वागत आहे. " +
-                "सामान्य विमा प्रश्नांसाठी 1 दाबा. दाव्यासाठी किंवा पॉलिसीसाठी 2 दाबा. मदतनीसासाठी कधीही 0 दाबा."
+            "नमस्कार, प्रशांती बालमंदिरा ट्रस्टच्या विमा साथी व्हॉइस सेवेत तुमचे स्वागत आहे. " +
+                "विमा योजना, फायदे आणि प्रक्रियेसाठी 1 बोला किंवा तुमचा प्रश्न विचारा. " +
+                "किंवा विमा दावा सुरू करण्यासाठी 2 बोला."
     }
 
     fun mainMenuPrompt(lang: AppLanguage): String = when (lang) {
@@ -968,7 +982,9 @@ object LocalizedCopy {
 
     fun localizedDocSubtitle(doc: GeneratedDocumentRecord, lang: AppLanguage): String {
         if (lang == AppLanguage.EN) return doc.subtitle
-        return when (doc.schemeCode.uppercase()) {
+        // Preserve verified eligible claim amount suffix on email-processed claim documents
+        val eligibleSuffix = doc.subtitle.indexOf(" • ").takeIf { it >= 0 }?.let { doc.subtitle.substring(it) }.orEmpty()
+        val localizedBase = when (doc.schemeCode.uppercase()) {
             "A" -> when (lang) {
                 AppLanguage.HI -> "PMJJBY: जीवन बीमा क्लेम"
                 AppLanguage.TE -> "PMJJBY: జీవిత బీమా క్లెయిమ్"
@@ -1025,8 +1041,9 @@ object LocalizedCopy {
                 AppLanguage.MR -> "आयुष्मान भारत (PM-JAY): कॅशलेस"
                 AppLanguage.EN -> doc.subtitle
             }
-            else -> doc.subtitle
+            else -> doc.subtitle.substringBefore(" • ")
         }
+        return if (eligibleSuffix.isNotBlank()) "$localizedBase$eligibleSuffix" else localizedBase
     }
 
     fun pdfFileReadyLabel(lang: AppLanguage, fileName: String, bytes: Long): String = when (lang) {
@@ -1368,11 +1385,236 @@ object LocalizedCopy {
     }
 
     fun tapToSpeakLabel(lang: AppLanguage): String = when (lang) {
-        AppLanguage.EN -> "Speak"
-        AppLanguage.HI -> "बोलें"
-        AppLanguage.TE -> "మాట్లాడండి"
-        AppLanguage.TA -> "பேசுக"
-        AppLanguage.KN -> "ಮಾತನಾಡಿ"
-        AppLanguage.MR -> "बोला"
+        AppLanguage.EN -> "Tap to Speak"
+        AppLanguage.HI -> "बोलने के लिए दबाएं"
+        AppLanguage.TE -> "మాట్లాడటానికి నొక్కండి"
+        AppLanguage.TA -> "பேச அழுத்தவும்"
+        AppLanguage.KN -> "ಮಾತನಾಡಲು ಒತ್ತಿರಿ"
+        AppLanguage.MR -> "बोलण्यासाठी दाबा"
+    }
+
+    fun listeningStopLabel(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Listening… Tap to Send"
+        AppLanguage.HI -> "सुन रहे हैं… भेजने के लिए दबाएं"
+        AppLanguage.TE -> "వింటున్నాము… పంపడానికి నొక్కండి"
+        AppLanguage.TA -> "கேட்கிறது… அனுப்ப அழுத்தவும்"
+        AppLanguage.KN -> "ಕೇಳುತ್ತಿದೆ… ಕಳುಹಿಸಲು ಒತ್ತಿರಿ"
+        AppLanguage.MR -> "ऐकत आहे… पाठवण्यासाठी दाबा"
+    }
+
+    fun processingVoiceLabel(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Understanding your voice…"
+        AppLanguage.HI -> "आपकी आवाज़ समझ रहे हैं…"
+        AppLanguage.TE -> "మీ మాటలను అర్థం చేసుకుంటున్నాము…"
+        AppLanguage.TA -> "உங்கள் குரலைப் புரிந்துகொள்கிறது…"
+        AppLanguage.KN -> "ನಿಮ್ಮ ಧ್ವನಿಯನ್ನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳುತ್ತಿದೆ…"
+        AppLanguage.MR -> "तुमचा आवाज समजून घेत आहे…"
+    }
+
+    fun agentSpeakingLabel(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Bima Saathi is speaking in English…"
+        AppLanguage.HI -> "बीमा साथी हिन्दी में बोल रहे हैं…"
+        AppLanguage.TE -> "బీమా సాథీ తెలుగులో మాట్లాడుతున్నారు…"
+        AppLanguage.TA -> "பீமா சாத்தி தமிழில் பேசுகிறது…"
+        AppLanguage.KN -> "ಬೀಮಾ ಸಾಥಿ ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡುತ್ತಿದ್ದಾರೆ…"
+        AppLanguage.MR -> "विमा साथी मराठीत बोलत आहेत…"
+    }
+
+    fun replayVoiceLabel(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Replay Voice"
+        AppLanguage.HI -> "फिर से सुनें"
+        AppLanguage.TE -> "మళ్ళీ వినండి"
+        AppLanguage.TA -> "மீண்டும் கேள்"
+        AppLanguage.KN -> "ಮತ್ತೆ ಕೇಳಿ"
+        AppLanguage.MR -> "पुन्हा ऐका"
+    }
+
+    fun voiceNotHeardNotice(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "I could not hear clearly. Please tap Speak again or type your reply."
+        AppLanguage.HI -> "आवाज़ साफ़ नहीं सुनाई दी। कृपया दोबारा बोलने के लिए दबाएं या टाइप करें।"
+        AppLanguage.TE -> "మాట స్పష్టంగా వినిపించలేదు. దయచేసి మళ్ళీ మాట్లాడండి లేదా టైప్ చేయండి."
+        AppLanguage.TA -> "குரல் தெளிவாகக் கேட்கவில்லை. மீண்டும் பேச அழுத்தவும் அல்லது தட்டச்சு செய்யவும்."
+        AppLanguage.KN -> "ಧ್ವನಿ ಸ್ಪಷ್ಟವಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಮಾತನಾಡಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ."
+        AppLanguage.MR -> "आवाज स्पष्ट ऐकू आला नाही. कृपया पुन्हा बोलण्यासाठी दाबा किंवा टाइप करा."
+    }
+
+    fun micUnavailableNotice(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Microphone unavailable on this device — tap the keyboard icon below to type and still hear voice replies."
+        AppLanguage.HI -> "इस डिवाइस पर माइक्रोफ़ोन उपलब्ध नहीं है — नीचे कीबोर्ड आइकन से संदेश भेजें और हिन्दी में आवाज़ सुनें।"
+        AppLanguage.TE -> "ఈ పరికరంలో మైక్రోఫోన్ అందుబాటులో లేదు — క్రింది కీబోర్డ్ ఐకాన్‌తో సందేశం పంపి తెలుగులో వాయిస్ సమాధానాలు వినండి."
+        AppLanguage.TA -> "இந்த சாதனத்தில் மைக்ரோஃபோன் இல்லை — கீழே உள்ள விசைப்பலகை மூலம் தமிழில் உரையாடலாம்."
+        AppLanguage.KN -> "ಈ ಸಾಧನದಲ್ಲಿ ಮೈಕ್ರೊಫೋನ್ ಲಭ್ಯವಿಲ್ಲ — ಕೆಳಗಿನ ಕೀಬೋರ್ಡ್ ಐಕಾನ್ ಬಳಸಿ ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡಿ."
+        AppLanguage.MR -> "या डिव्हाइसवर मायक्रोफोन उपलब्ध नाही — खालील कीबोर्ड चिन्हाद्वारे मराठीत संवाद साधा."
+    }
+
+    fun startingConversationLabel(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Starting Conversation"
+        AppLanguage.HI -> "बातचीत शुरू हो रही है"
+        AppLanguage.TE -> "సంభాషణ ప్రారంభమవుతోంది"
+        AppLanguage.TA -> "உரையாடல் தொடங்குகிறது"
+        AppLanguage.KN -> "ಸಂಭಾಷಣೆ ಪ್ರಾರಂಭವಾಗುತ್ತಿದೆ"
+        AppLanguage.MR -> "संभाषण सुरू होत आहे"
+    }
+
+    fun preparingVoiceAgentLabel(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Connecting live voice agent & loading your policies…"
+        AppLanguage.HI -> "लाइव वॉइस एजेंट जुड़ रहा है और आपकी पॉलिसी तैयार हो रही है…"
+        AppLanguage.TE -> "లైవ్ వాయిస్ ఏజెంట్ కనెక్ట్ అవుతోంది & మీ పాలసీలు లోడ్ అవుతున్నాయి…"
+        AppLanguage.TA -> "நேரலை குரல் முகவர் இணைகிறது & உங்கள் பாலிசிகள் தயாராகின்றன…"
+        AppLanguage.KN -> "ಲೈವ್ ಧ್ವನಿ ಏಜೆಂಟ್ ಸಂಪರ್ಕಿಸಲಾಗುತ್ತಿದೆ & ನಿಮ್ಮ ಪಾಲಿಸಿಗಳು ಸಿದ್ಧವಾಗುತ್ತಿವೆ…"
+        AppLanguage.MR -> "लाइव्ह व्हॉइस एजंट जोडला जात आहे आणि तुमच्या पॉलिसी लोड होत आहेत…"
+    }
+
+    fun handsFreeListeningLabel(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Listening… Speak naturally anytime"
+        AppLanguage.HI -> "सुन रहे हैं… जब चाहें सीधे बोलें"
+        AppLanguage.TE -> "వింటున్నాము… ఎప్పుడైనా సహజంగా మాట్లాడండి"
+        AppLanguage.TA -> "கேட்கிறது… எப்போது வேண்டுமானாலும் இயல்பாகப் பேசுங்கள்"
+        AppLanguage.KN -> "ಕೇಳುತ್ತಿದೆ… ಯಾವಾಗ ಬೇಕಾದರೂ ಸಹಜವಾಗಿ ಮಾತನಾಡಿ"
+        AppLanguage.MR -> "ऐकत आहे… कधीही नैसर्गिकपणे बोला"
+    }
+
+    fun claimEmailCardTitle(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Insurer Policy Request Email"
+        AppLanguage.HI -> "बीमा कंपनी को पॉलिसी अनुरोध ईमेल"
+        AppLanguage.TE -> "బీమా సంస్థకు పాలసీ అభ్యర్థన ఇమెయిల్"
+        AppLanguage.TA -> "காப்பீட்டு நிறுவன மின்னஞ்சல் கோரிக்கை"
+        AppLanguage.KN -> "ವಿಮಾ ಕಂಪನಿಗೆ ಪಾಲಿಸಿ ವಿನಂತಿ ಇಮೇಲ್"
+        AppLanguage.MR -> "विमा कंपनीला पॉलिसी विनंती ईमेल"
+    }
+
+    fun authorizeAndSendEmailLabel(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Approve NGO Desk (alluashish04@gmail.com) & Send"
+        AppLanguage.HI -> "NGO डेस्क (alluashish04@gmail.com) की अनुमति दें और भेजें"
+        AppLanguage.TE -> "NGO డెస్క్ (alluashish04@gmail.com) అనుమతించి పంపండి"
+        AppLanguage.TA -> "NGO மின்னஞ்சல் (alluashish04@gmail.com) அனுமதித்து அனுப்பு"
+        AppLanguage.KN -> "NGO ಡೆಸ್ಕ್ (alluashish04@gmail.com) ಅನುಮತಿಸಿ ಕಳುಹಿಸಿ"
+        AppLanguage.MR -> "NGO डेस्क (alluashish04@gmail.com) ला परवानगी द्या आणि पाठवा"
+    }
+
+    fun checkInsurerReplyLabel(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Check Reply & Fetch Docs"
+        AppLanguage.HI -> "जवाब जांचें और दस्तावेज़ लाएं"
+        AppLanguage.TE -> "సమాధానం తనిఖీ చేసి పత్రాలు పొందండి"
+        AppLanguage.TA -> "பதிலைச் சரிபார்த்து ஆவணங்களைப் பெறுக"
+        AppLanguage.KN -> "ಉತ್ತರ ಪರಿಶೀಲಿಸಿ ಮತ್ತು ದಾಖಲೆ ಪಡೆಯಿರಿ"
+        AppLanguage.MR -> "उत्तर तपासा आणि कागदपत्रे मिळवा"
+    }
+
+    fun waitingForReplyLabel(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Sent to ashishallu4@gmail.com • Checking for reply…"
+        AppLanguage.HI -> "ashishallu4@gmail.com पर भेजा गया • जवाब की जांच हो रही है…"
+        AppLanguage.TE -> "ashishallu4@gmail.com కు పంపబడింది • సమాధానం కోసం చూస్తున్నాము…"
+        AppLanguage.TA -> "ashishallu4@gmail.com க்கு அனுப்பப்பட்டது • பதிலைச் சரிபார்க்கிறது…"
+        AppLanguage.KN -> "ashishallu4@gmail.com ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ • ಉತ್ತರಕ್ಕಾಗಿ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…"
+        AppLanguage.MR -> "ashishallu4@gmail.com वर पाठवले • उत्तराची तपासणी सुरू…"
+    }
+
+    fun coverageVerifiedTitle(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Insurer Docs Fetched • Coverage Verified"
+        AppLanguage.HI -> "दस्तावेज़ मिल गए • कवरेज सत्यापित"
+        AppLanguage.TE -> "పత్రాలు అందాయి • కవరేజ్ ధృవీకరించబడింది"
+        AppLanguage.TA -> "ஆவணங்கள் பெறப்பட்டன • காப்பீடு சரிபார்க்கப்பட்டது"
+        AppLanguage.KN -> "ದಾಖಲೆಗಳು ಲಭ್ಯ • ವಿಮಾ ಕವರೇಜ್ ದೃಢೀಕರಿಸಲಾಗಿದೆ"
+        AppLanguage.MR -> "कागदपत्रे मिळाली • कव्हरेज सत्यापित"
+    }
+
+    fun openClaimPacketLabel(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Open Claim Document PDF"
+        AppLanguage.HI -> "क्लेम दस्तावेज़ PDF खोलें"
+        AppLanguage.TE -> "క్లెయిమ్ డాక్యుమెంట్ PDF తెరవండి"
+        AppLanguage.TA -> "கோரிக்கை ஆவண PDF திறக்கவும்"
+        AppLanguage.KN -> "ಕ್ಲೈಮ್ ದಾಖಲೆ PDF ತೆರೆಯಿರಿ"
+        AppLanguage.MR -> "दावा दस्तऐवज PDF उघडा"
+    }
+
+    fun totalCoverageLabel(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Total Coverage"
+        AppLanguage.HI -> "कुल कवरेज"
+        AppLanguage.TE -> "మొత్తం కవరేజ్"
+        AppLanguage.TA -> "மொத்த காப்பீடு"
+        AppLanguage.KN -> "ಒಟ್ಟು ಕವರೇಜ್"
+        AppLanguage.MR -> "एकूण कव्हरेज"
+    }
+
+    fun usedCoverageLabel(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Used Coverage"
+        AppLanguage.HI -> "उपयोग किया गया"
+        AppLanguage.TE -> "వాడిన కవరేజ్"
+        AppLanguage.TA -> "பயன்படுத்தியது"
+        AppLanguage.KN -> "ಬಳಸಿದ ಕವರೇಜ್"
+        AppLanguage.MR -> "वापरलेले कव्हरेज"
+    }
+
+    fun availableCoverageLabel(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Available Now"
+        AppLanguage.HI -> "बचा हुआ कवरेज"
+        AppLanguage.TE -> "అందుబాటులో ఉన్నది"
+        AppLanguage.TA -> "மீதமுள்ளது"
+        AppLanguage.KN -> "ಲಭ್ಯವಿರುವ ಕವರೇಜ್"
+        AppLanguage.MR -> "उपलब्ध कव्हरेज"
+    }
+
+    fun typeInsteadHint(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Type a message…"
+        AppLanguage.HI -> "संदेश लिखें…"
+        AppLanguage.TE -> "సందేశం టైప్ చేయండి…"
+        AppLanguage.TA -> "செய்தியைத் தட்டச்சு செய்க…"
+        AppLanguage.KN -> "ಸಂದೇಶ ಟೈಪ್ ಮಾಡಿ…"
+        AppLanguage.MR -> "संदेश टाइप करा…"
+    }
+
+    fun keyboardToggleLabel(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Type"
+        AppLanguage.HI -> "लिखें"
+        AppLanguage.TE -> "టైప్"
+        AppLanguage.TA -> "தட்டச்சு"
+        AppLanguage.KN -> "ಟೈಪ್"
+        AppLanguage.MR -> "टाइप"
+    }
+
+    fun eligibleClaimShortLabel(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Eligible Claim"
+        AppLanguage.HI -> "पात्र क्लेम"
+        AppLanguage.TE -> "అర్హమైన క్లెయిమ్"
+        AppLanguage.TA -> "பெறக்கூடிய தொகை"
+        AppLanguage.KN -> "ಅರ್ಹ ಕ್ಲೈಮ್"
+        AppLanguage.MR -> "पात्र दावा"
+    }
+
+    fun eligibleClaimBannerTitle(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Claim Amount You Can Avail"
+        AppLanguage.HI -> "आप जितनी क्लेम राशि प्राप्त कर सकते हैं"
+        AppLanguage.TE -> "మీరు పొందగల క్లెయిమ్ మొత్తం"
+        AppLanguage.TA -> "நீங்கள் பெறக்கூடிய காப்பீட்டு தொகை"
+        AppLanguage.KN -> "ನೀವು ಪಡೆಯಬಹುದಾದ ಕ್ಲೈಮ್ ಮೊತ್ತ"
+        AppLanguage.MR -> "तुम्हाला मिळू शकणारी दावा रक्कम"
+    }
+
+    fun savedInRecentDocsBadge(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Saved in Recent Documents"
+        AppLanguage.HI -> "'हाल के दस्तावेज़' में सहेजा गया"
+        AppLanguage.TE -> "'ఇటీవలి పత్రాలు'లో సేవ్ చేయబడింది"
+        AppLanguage.TA -> "'சமீபத்திய ஆவணங்கள்' பகுதியில் சேமிக்கப்பட்டது"
+        AppLanguage.KN -> "'ಇತ್ತೀಚಿನ ದಾಖಲೆಗಳು' ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ"
+        AppLanguage.MR -> "'अलीकडील कागदपत्रे' मध्ये जतन केले"
+    }
+
+    fun claimPaperworkSavedToRecentToast(lang: AppLanguage, eligibleAmount: String): String = when (lang) {
+        AppLanguage.EN -> "Insurer docs verified ($eligibleAmount eligible). Claim paperwork saved in Recent Documents!"
+        AppLanguage.HI -> "दस्तावेज़ सत्यापित ($eligibleAmount पात्र)। क्लेम पैकेट 'हाल के दस्तावेज़' में सहेजा गया!"
+        AppLanguage.TE -> "పత్రాలు ధృవీకరించబడ్డాయి ($eligibleAmount అర్హం). క్లెయిమ్ పత్రం 'ఇటీవలి పత్రాలు'లో సేవ్ చేయబడింది!"
+        AppLanguage.TA -> "ஆவணங்கள் சரிபார்க்கப்பட்டன ($eligibleAmount தகுதி). கோரிக்கை ஆவணம் 'சமீபத்திய ஆவணங்கள்' இல் சேமிக்கப்பட்டது!"
+        AppLanguage.KN -> "ದಾಖಲೆಗಳು ಪರಿಶೀಲಿಸಲಾಗಿದೆ ($eligibleAmount ಅರ್ಹ). ಕ್ಲೈಮ್ ದಾಖಲೆ 'ಇತ್ತೀಚಿನ ದಾಖಲೆಗಳು' ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ!"
+        AppLanguage.MR -> "कागदपत्रे सत्यापित ($eligibleAmount पात्र). दावा दस्तऐवज 'अलीकडील कागदपत्रे' मध्ये जतन केले!"
+    }
+
+    fun openPdfLabel(lang: AppLanguage): String = when (lang) {
+        AppLanguage.EN -> "Open PDF"
+        AppLanguage.HI -> "PDF खोलें"
+        AppLanguage.TE -> "PDF తెరవండి"
+        AppLanguage.TA -> "PDF திற"
+        AppLanguage.KN -> "PDF ತೆರೆಯಿರಿ"
+        AppLanguage.MR -> "PDF उघडा"
     }
 }

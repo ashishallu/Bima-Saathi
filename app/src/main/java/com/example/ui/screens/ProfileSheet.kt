@@ -67,7 +67,12 @@ import com.example.data.model.UserProfileRecord
 import com.example.data.seed.LocalizedCopy
 import com.example.ui.components.GlassAmbientBackground
 import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassCircleButton
 import com.example.ui.theme.ForestSecondary
+import com.example.ui.theme.IceWhiteText
+import com.example.ui.theme.OnForestSecondary
+import com.example.ui.theme.PlatinumInk
+import com.example.ui.theme.PlatinumPillFill
 import com.example.ui.theme.RoyalBluePrimary
 import com.example.ui.theme.fontFamilyForScript
 
@@ -109,36 +114,35 @@ fun ProfileSheet(
                 .windowInsetsPadding(WindowInsets.navigationBars),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top Bar
-            Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                shadowElevation = 2.dp,
-                modifier = Modifier.fillMaxWidth()
+            // Floating Liquid Glass Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 640.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                GlassCircleButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("profile_back_button")
                 ) {
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("profile_back_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Home")
-                    }
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = LocalizedCopy.profileTitle(uiLanguage),
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = scriptFont,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        modifier = Modifier.weight(1f)
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back to Home",
+                        tint = IceWhiteText,
+                        modifier = Modifier.size(21.dp)
                     )
                 }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = LocalizedCopy.profileTitle(uiLanguage),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = scriptFont,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = IceWhiteText,
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             Column(
@@ -298,14 +302,14 @@ fun ProfileSheet(
                                     )
                                 )
                             },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = RoyalBluePrimary,
-                                contentColor = Color.White
+                                containerColor = PlatinumPillFill,
+                                contentColor = PlatinumInk
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp)
+                                .height(54.dp)
                                 .testTag("save_profile_button")
                         ) {
                             Icon(Icons.Filled.Save, contentDescription = null)
@@ -405,7 +409,11 @@ fun ProfileSheet(
                             Button(
                                 onClick = { if (activity != null) onConnectFirebaseCloud(activity) },
                                 enabled = !cloudSyncBusy && activity != null,
-                                colors = ButtonDefaults.buttonColors(containerColor = ForestSecondary),
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ForestSecondary,
+                                    contentColor = OnForestSecondary
+                                ),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
@@ -414,7 +422,7 @@ fun ProfileSheet(
                                 if (cloudSyncBusy) {
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(18.dp),
-                                        color = Color.White,
+                                        color = OnForestSecondary,
                                         strokeWidth = 2.dp
                                     )
                                     Spacer(Modifier.width(8.dp))
@@ -422,7 +430,7 @@ fun ProfileSheet(
                                 Text(
                                     LocalizedCopy.connectFirebaseButtonLabel(uiLanguage, cloudUserEmail != null),
                                     fontFamily = scriptFont,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                             if (cloudUserEmail != null) {

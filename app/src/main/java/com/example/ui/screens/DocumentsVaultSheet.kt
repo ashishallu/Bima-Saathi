@@ -29,7 +29,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FamilyRestroom
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.MarkunreadMailbox
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -43,7 +45,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -70,8 +71,12 @@ import com.example.data.seed.LocalizedCopy
 import com.example.pdf.ClaimPacketPdfGenerator
 import com.example.ui.components.GlassAmbientBackground
 import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassCircleButton
+import com.example.ui.theme.CoolSilverText
 import com.example.ui.theme.ForestSecondary
-import com.example.ui.theme.RoyalBluePrimary
+import com.example.ui.theme.IceWhiteText
+import com.example.ui.theme.OnForestSecondary
+import com.example.ui.theme.PeriwinkleAccent
 import com.example.ui.theme.UrgentCrimson
 import com.example.ui.theme.fontFamilyForScript
 import java.io.File
@@ -93,18 +98,18 @@ fun DocumentsVaultSheet(
     val context = LocalContext.current
     val scriptFont = fontFamilyForScript(uiLanguage.code)
     var activeFilter by remember { mutableStateOf("ALL") }
-    var previewFilePair by remember { mutableStateOf<Pair<String, File>?>(null) }
-    var previewApproved by remember { mutableStateOf(false) }
+    var previewDoc by remember { mutableStateOf<Pair<GeneratedDocumentRecord, File>?>(null) }
 
     val filteredDocs = remember(documents, activeFilter) {
         when (activeFilter) {
             "APPROVED" -> documents.filter { it.helperApproved }
+            "INSURER" -> documents.filter { it.sourceType == "INSURER_EMAIL_DOC" }
             "DRAFT" -> documents.filter { !it.helperApproved }
             else -> documents
         }
     }
 
-    GlassAmbientBackground {
+    GlassAmbientBackground(orbCenterYFraction = 0.44f) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -112,35 +117,37 @@ fun DocumentsVaultSheet(
                 .windowInsetsPadding(WindowInsets.navigationBars),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                shadowElevation = 2.dp,
-                modifier = Modifier.fillMaxWidth()
+            // Floating Liquid Glass Top Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 720.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                GlassCircleButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("vault_back_button")
                 ) {
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("vault_back_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Home")
-                    }
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = LocalizedCopy.documentsAndSupportTitle(uiLanguage),
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = scriptFont,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        modifier = Modifier.weight(1f)
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back to Home",
+                        tint = IceWhiteText,
+                        modifier = Modifier.size(21.dp)
                     )
                 }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = LocalizedCopy.documentsAndSupportTitle(uiLanguage),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = scriptFont,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = IceWhiteText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             Column(
@@ -148,26 +155,28 @@ fun DocumentsVaultSheet(
                     .weight(1f)
                     .widthIn(max = 720.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Filter chips + Generate from Cases
-                GlassCard(cornerRadius = 20.dp, elevated = true, modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                // Saved Claim Packets & Retrieved Insurer Email Documents
+                GlassCard(cornerRadius = 24.dp, elevated = true, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(18.dp)) {
                         Text(
                             text = LocalizedCopy.allGeneratedDocsHeader(uiLanguage, filteredDocs.size),
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = scriptFont,
                                 fontWeight = FontWeight.Bold
-                            )
+                            ),
+                            color = IceWhiteText
                         )
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             listOf(
                                 "ALL" to LocalizedCopy.filterAllLabel(uiLanguage),
+                                "INSURER" to "Insurer Mail",
                                 "APPROVED" to LocalizedCopy.filterApprovedLabel(uiLanguage),
                                 "DRAFT" to LocalizedCopy.filterDraftLabel(uiLanguage)
                             ).forEach { (key, label) ->
@@ -179,112 +188,173 @@ fun DocumentsVaultSheet(
                             }
                         }
 
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
 
-                        filteredDocs.forEachIndexed { idx, doc ->
-                            if (idx > 0) {
-                                HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                    modifier = Modifier.padding(vertical = 8.dp)
-                                )
-                            }
+                        if (filteredDocs.isEmpty()) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        val file = onOpenOrCreateDocPdf(doc)
-                                        if (file != null) {
-                                            previewApproved = doc.helperApproved
-                                            previewFilePair = LocalizedCopy.localizedDocTitle(doc, uiLanguage) to file
-                                        }
-                                    }
-                                    .padding(vertical = 6.dp, horizontal = 4.dp)
-                                    .testTag("vault_doc_item_$idx"),
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color.White.copy(alpha = 0.05f))
+                                    .padding(16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(RoyalBluePrimary.copy(alpha = 0.12f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Filled.Description, contentDescription = null, tint = RoyalBluePrimary)
-                                }
+                                Icon(
+                                    Icons.Filled.FolderOpen,
+                                    contentDescription = null,
+                                    tint = PeriwinkleAccent,
+                                    modifier = Modifier.size(28.dp)
+                                )
                                 Spacer(Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = LocalizedCopy.localizedDocTitle(doc, uiLanguage),
-                                        style = MaterialTheme.typography.titleSmall.copy(
-                                            fontFamily = scriptFont,
-                                            fontWeight = FontWeight.SemiBold
-                                        ),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "${LocalizedCopy.localizedDocSubtitle(doc, uiLanguage)} • ${doc.createdDateLabel}",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = scriptFont),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                Text(
+                                    text = "No documents saved yet. Claim packets and retrieved insurer email documents will appear here permanently.",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = scriptFont),
+                                    color = CoolSilverText
+                                )
+                            }
+                        } else {
+                            filteredDocs.forEachIndexed { idx, doc ->
+                                if (idx > 0) {
+                                    HorizontalDivider(
+                                        color = Color.White.copy(alpha = 0.10f),
+                                        modifier = Modifier.padding(vertical = 8.dp)
                                     )
                                 }
-                                if (doc.helperApproved) {
-                                    Icon(Icons.Filled.VerifiedUser, contentDescription = "Approved", tint = ForestSecondary)
+                                val isEmailDoc = doc.sourceType == "INSURER_EMAIL_DOC"
+                                val accentColor = if (isEmailDoc) ForestSecondary else PeriwinkleAccent
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable {
+                                            val file = onOpenOrCreateDocPdf(doc)
+                                            if (file != null) {
+                                                previewDoc = doc to file
+                                            }
+                                        }
+                                        .padding(vertical = 8.dp, horizontal = 4.dp)
+                                        .testTag("vault_doc_item_$idx"),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(13.dp))
+                                            .background(accentColor.copy(alpha = 0.16f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            if (isEmailDoc) Icons.Filled.MarkEmailRead else Icons.Filled.PictureAsPdf,
+                                            contentDescription = null,
+                                            tint = accentColor
+                                        )
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = LocalizedCopy.localizedDocTitle(doc, uiLanguage),
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontFamily = scriptFont,
+                                                fontWeight = FontWeight.SemiBold
+                                            ),
+                                            color = IceWhiteText,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${LocalizedCopy.localizedDocSubtitle(doc, uiLanguage)} • ${doc.createdDateLabel}",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = scriptFont),
+                                            color = CoolSilverText,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (isEmailDoc && doc.sourceEmail.isNotBlank()) {
+                                            Text(
+                                                text = "Stored from insurer email • ${doc.sourceEmail}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = ForestSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    if (doc.helperApproved) {
+                                        Icon(Icons.Filled.VerifiedUser, contentDescription = "Verified", tint = ForestSecondary)
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // Generate new claim packet PDF from any case
-                GlassCard(cornerRadius = 20.dp, modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                // Generate Claim Packet PDF from Active Cases (shown cleanly with empty state if no cases yet)
+                GlassCard(cornerRadius = 24.dp, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(18.dp)) {
                         Text(
                             text = "${LocalizedCopy.generatePacketLabel(uiLanguage)} (PDF)",
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = scriptFont,
                                 fontWeight = FontWeight.Bold
-                            )
+                            ),
+                            color = IceWhiteText
                         )
-                        Spacer(Modifier.height(8.dp))
-                        cases.forEachIndexed { idx, claimCase ->
-                            if (idx > 0) Spacer(Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        "${claimCase.caseNumber} • ${claimCase.claimantName}",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
-                                    )
-                                    Text(
-                                        "${claimCase.claimType} (${claimCase.status})",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Spacer(Modifier.height(10.dp))
+                        if (cases.isEmpty()) {
+                            Text(
+                                text = "Start a claim via the Voice Helpline to create a real case and generate bilingual claim packets here.",
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = scriptFont),
+                                color = CoolSilverText
+                            )
+                        } else {
+                            cases.forEachIndexed { idx, claimCase ->
+                                if (idx > 0) {
+                                    HorizontalDivider(
+                                        color = Color.White.copy(alpha = 0.08f),
+                                        modifier = Modifier.padding(vertical = 8.dp)
                                     )
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            val file = onGeneratePdfForCase(claimCase)
-                                            previewApproved = claimCase.helperApproved
-                                            previewFilePair = "${claimCase.caseNumber} • ${LocalizedCopy.claimPacketWord(uiLanguage)}" to file
-                                        },
-                                        modifier = Modifier.testTag("vault_generate_pdf_${claimCase.caseNumber}")
-                                    ) {
-                                        Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("PDF")
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            "${claimCase.caseNumber} • ${claimCase.claimantName.ifBlank { "Claimant" }}",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = IceWhiteText
+                                        )
+                                        Text(
+                                            "${claimCase.claimType} (${claimCase.status})",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = CoolSilverText
+                                        )
                                     }
-                                    TextButton(
-                                        onClick = { onOpenModuleRoute(AppRoute.CASE_DETAIL, claimCase.id) }
-                                    ) {
-                                        Text(LocalizedCopy.moduleLabel("CASE", uiLanguage), fontFamily = scriptFont)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                val file = onGeneratePdfForCase(claimCase)
+                                                previewDoc = GeneratedDocumentRecord(
+                                                    id = "gen_${claimCase.caseNumber}",
+                                                    caseId = claimCase.id,
+                                                    title = "${claimCase.caseNumber} • ${LocalizedCopy.claimPacketWord(uiLanguage)}",
+                                                    subtitle = claimCase.claimType,
+                                                    schemeCode = claimCase.schemeCode,
+                                                    filePath = file.absolutePath,
+                                                    helperApproved = claimCase.helperApproved
+                                                ) to file
+                                            },
+                                            modifier = Modifier.testTag("vault_generate_pdf_${claimCase.caseNumber}")
+                                        ) {
+                                            Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("PDF")
+                                        }
+                                        TextButton(
+                                            onClick = { onOpenModuleRoute(AppRoute.CASE_DETAIL, claimCase.id) }
+                                        ) {
+                                            Text(LocalizedCopy.moduleLabel("CASE", uiLanguage), fontFamily = scriptFont)
+                                        }
                                     }
                                 }
                             }
@@ -292,15 +362,16 @@ fun DocumentsVaultSheet(
                     }
                 }
 
-                // Field Helper, Verifier, Checklists, SMS OTP Inbox & Policy Scanner tools
-                GlassCard(cornerRadius = 20.dp, modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                // Field Helper, Verifier, Checklists, SMS Inbox & Policy Scanner tools
+                GlassCard(cornerRadius = 24.dp, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(18.dp)) {
                         Text(
                             text = LocalizedCopy.helperModulesHeader(uiLanguage),
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = scriptFont,
                                 fontWeight = FontWeight.Bold
-                            )
+                            ),
+                            color = IceWhiteText
                         )
                         Spacer(Modifier.height(10.dp))
                         FlowRow(
@@ -359,14 +430,16 @@ fun DocumentsVaultSheet(
                         }
                     }
                 }
+                Spacer(Modifier.height(16.dp))
             }
         }
     }
 
-    previewFilePair?.let { (docTitle, file) ->
+    previewDoc?.let { (doc, file) ->
+        val isPdfFile = doc.mimeType.contains("pdf", ignoreCase = true) || file.extension.equals("pdf", ignoreCase = true)
         AlertDialog(
-            onDismissRequest = { previewFilePair = null },
-            title = { Text(docTitle, fontFamily = scriptFont) },
+            onDismissRequest = { previewDoc = null },
+            title = { Text(LocalizedCopy.localizedDocTitle(doc, uiLanguage), fontFamily = scriptFont) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -376,40 +449,71 @@ fun DocumentsVaultSheet(
                             fontWeight = FontWeight.SemiBold
                         )
                     )
+                    if (doc.extractedSummary.isNotBlank()) {
+                        Text(
+                            doc.extractedSummary,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = scriptFont),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Text(
-                        if (previewApproved) {
+                        if (doc.helperApproved) {
                             LocalizedCopy.docApprovedStatus(uiLanguage)
                         } else {
                             LocalizedCopy.docDraftWarning(uiLanguage)
                         },
                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = scriptFont),
-                        color = if (previewApproved) ForestSecondary else UrgentCrimson
+                        color = if (doc.helperApproved) ForestSecondary else UrgentCrimson
                     )
                 }
             },
             confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = { ClaimPacketPdfGenerator.printPdf(context, file) },
-                        enabled = previewApproved,
-                        colors = ButtonDefaults.buttonColors(containerColor = ForestSecondary)
+                        onClick = { ClaimPacketPdfGenerator.openDocument(context, file, doc.mimeType) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ForestSecondary,
+                            contentColor = OnForestSecondary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Filled.Print, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(LocalizedCopy.printLabel(uiLanguage), fontFamily = scriptFont)
+                        Icon(
+                            if (isPdfFile) Icons.Filled.PictureAsPdf else Icons.Filled.Description,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(LocalizedCopy.openPdfLabel(uiLanguage), fontFamily = scriptFont, fontWeight = FontWeight.Bold)
                     }
-                    OutlinedButton(
-                        onClick = { ClaimPacketPdfGenerator.sharePdf(context, file) },
-                        enabled = previewApproved
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(LocalizedCopy.shareLabel(uiLanguage), fontFamily = scriptFont)
+                        if (isPdfFile) {
+                            OutlinedButton(
+                                onClick = { ClaimPacketPdfGenerator.printPdf(context, file) },
+                                enabled = doc.helperApproved,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Filled.Print, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(LocalizedCopy.printLabel(uiLanguage), fontFamily = scriptFont)
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { ClaimPacketPdfGenerator.shareDocument(context, file, doc.mimeType) },
+                            enabled = doc.helperApproved,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(LocalizedCopy.shareLabel(uiLanguage), fontFamily = scriptFont)
+                        }
                     }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { previewFilePair = null }) {
+                TextButton(onClick = { previewDoc = null }) {
                     Text(LocalizedCopy.closeLabel(uiLanguage), fontFamily = scriptFont)
                 }
             }

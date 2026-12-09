@@ -76,14 +76,14 @@ enum class TaskStatus {
 
 @Keep
 data class UserProfileRecord(
-    val fullName: String = "Anand Rao",
-    val village: String = "Suryapet Palli",
-    val district: String = "Nalgonda",
-    val aadhaarNumber: String = "482910345612",
-    val aadhaarLinkedMobile: String = "9876543210",
-    val insuranceProvider: String = "Agriculture Insurance Company of India (PMFBY)",
-    val policyType: String = "PMFBY Crop & Livestock Protection",
-    val policyNumber: String = "PMFBY-TS-2026-88421"
+    val fullName: String = "",
+    val village: String = "",
+    val district: String = "",
+    val aadhaarNumber: String = "",
+    val aadhaarLinkedMobile: String = "",
+    val insuranceProvider: String = "",
+    val policyType: String = "",
+    val policyNumber: String = ""
 ) {
     fun maskedAadhaar(): String {
         val digits = aadhaarNumber.filter { it.isDigit() }
@@ -101,7 +101,12 @@ data class GeneratedDocumentRecord(
     val filePath: String = "",
     val createdDateLabel: String = "",
     val createdEpochMs: Long = 0L,
-    val helperApproved: Boolean = false
+    val helperApproved: Boolean = false,
+    val mimeType: String = "application/pdf",
+    val sourceType: String = "CLAIM_PACKET",
+    val sourceEmail: String = "",
+    val extractedSummary: String = "",
+    val policyNumber: String = ""
 )
 
 @Keep
@@ -183,7 +188,7 @@ data class ClaimCase(
     val documentStatuses: Map<String, String> = emptyMap(),
     val deadlineEpochMs: Long = 0L,
     val deadlineLabel: String = "",
-    val assignedHelper: String = "Meera Reddy",
+    val assignedHelper: String = "",
     val assignedVerifier: String = "",
     val submissionChannel: String = "",
     val insurerReferenceNumber: String = "",

@@ -1,7 +1,11 @@
 package com.example
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -21,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -85,7 +90,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureAppCheck(this, intent)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
         setContent {
             BimaSaathiTheme {
                 BimaSaathiRoot()
@@ -144,9 +152,14 @@ private fun BimaSaathiRoot(currentUserId: String = "local_bima_workspace") {
     val transportMode by vm.transportMode.collectAsStateWithLifecycle()
     val transportStatusNote by vm.transportStatusNote.collectAsStateWithLifecycle()
     val isMuted by vm.isMuted.collectAsStateWithLifecycle()
+    val isAgentSpeaking by vm.isAgentSpeaking.collectAsStateWithLifecycle()
+    val isVoiceListening by vm.isVoiceListening.collectAsStateWithLifecycle()
+    val isVoiceProcessing by vm.isVoiceProcessing.collectAsStateWithLifecycle()
+    val voiceAmplitude by vm.voiceAmplitude.collectAsStateWithLifecycle()
     val callTimerSeconds by vm.callTimerSeconds.collectAsStateWithLifecycle()
-    val callingFromAnotherPhone by vm.callingFromAnotherPhone.collectAsStateWithLifecycle()
-    val callerPhoneInput by vm.callerPhoneInput.collectAsStateWithLifecycle()
+    val callCountdownSeconds by vm.callCountdownSeconds.collectAsStateWithLifecycle()
+    val claimEmailState by vm.claimEmailState.collectAsStateWithLifecycle()
+    val livePolicyShowcase by vm.livePolicyShowcase.collectAsStateWithLifecycle()
     val policyExtractionState by vm.policyExtractionState.collectAsStateWithLifecycle()
     val groundedCheckState by vm.groundedCheckState.collectAsStateWithLifecycle()
     val caseAnalysisState by vm.caseAnalysisState.collectAsStateWithLifecycle()
@@ -164,6 +177,13 @@ private fun BimaSaathiRoot(currentUserId: String = "local_bima_workspace") {
     var selectedCaseId by remember { mutableStateOf<String?>(null) }
     var homePreviewDoc by remember { mutableStateOf<Pair<GeneratedDocumentRecord, File>?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(appContext) {
+        vm.bindAppContext(appContext)
+        context.findHostActivity()?.let { act ->
+            vm.warmUpGmailAuthSilently(act)
+        }
+    }
 
     LaunchedEffect(toastBanner, syncError) {
         val msg = toastBanner ?: syncError
@@ -194,12 +214,30 @@ private fun BimaSaathiRoot(currentUserId: String = "local_bima_workspace") {
                         userProfile = userProfile,
                         recentDocuments = generatedDocuments,
                         droppedCall = droppedCall,
+                        claimEmailState = claimEmailState,
                         onSelectLanguage = vm::setUiLanguage,
                         onOpenProfile = { activeOverlay = ActiveOverlay.PROFILE },
                         onDialHelpline = { activeOverlay = ActiveOverlay.PHONE_CALL },
                         onResumeDroppedCall = {
                             vm.resumePreviousCall()
                             activeOverlay = ActiveOverlay.PHONE_CALL
+                        },
+                        onCheckInsurerReply = { vm.checkInsurerEmailReplyNow(context) },
+                        onOpenClaimPdf = {
+                            val file = vm.openGeneratedClaimPacketPdf(context)
+                            if (file != null) {
+                                val doc = generatedDocuments.firstOrNull { it.filePath == file.absolutePath }
+                                    ?: GeneratedDocumentRecord(
+                                        id = "claim_email_pdf",
+                                        caseId = claimEmailState.caseId,
+                                        title = "${claimEmailState.caseNumber} • Claim Packet",
+                                        subtitle = claimEmailState.claimCategory,
+                                        schemeCode = if (claimEmailState.claimCategory.contains("LIVESTOCK", ignoreCase = true)) "E" else "G",
+                                        filePath = file.absolutePath,
+                                        helperApproved = true
+                                    )
+                                homePreviewDoc = doc to file
+                            }
                         },
                         onOpenDocument = { doc ->
                             val file = vm.openOrCreateDocumentPdf(context, doc)
@@ -235,35 +273,57 @@ private fun BimaSaathiRoot(currentUserId: String = "local_bima_workspace") {
                         onDismiss = { activeOverlay = ActiveOverlay.NONE }
                     )
 
-                    ActiveOverlay.PHONE_CALL -> Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .windowInsetsPadding(WindowInsets.safeDrawing)
-                    ) {
-                        PhoneCallScreen(
-                            callState = callState,
-                            transportMode = transportMode,
-                            transportStatusNote = transportStatusNote,
-                            isMuted = isMuted,
-                            callTimerSeconds = callTimerSeconds,
-                            callingFromAnotherPhone = callingFromAnotherPhone,
-                            callerPhoneInput = callerPhoneInput,
-                            droppedCall = droppedCall,
-                            uiLanguage = uiLanguage,
-                            autoConnectOnOpen = true,
-                            onSelectLanguage = vm::setUiLanguage,
-                            onBack = { activeOverlay = ActiveOverlay.NONE },
-                            onToggleCallingFromAnotherPhone = vm::setCallingFromAnotherPhone,
-                            onCallerPhoneChanged = vm::setCallerPhoneInput,
-                            onStartCall = vm::startHelplineCall,
-                            onResumeDroppedCall = vm::resumePreviousCall,
-                            onDiscardDroppedCall = vm::discardDroppedCall,
-                            onSimulateDropCall = vm::simulateDropCall,
-                            onSendInput = vm::sendCallInput,
-                            onToggleMute = vm::toggleMute,
-                            onHangUp = vm::hangUpCall
-                        )
-                    }
+                    ActiveOverlay.PHONE_CALL -> PhoneCallScreen(
+                        callState = callState,
+                        transportMode = transportMode,
+                        transportStatusNote = transportStatusNote,
+                        isMuted = isMuted,
+                        isAgentSpeaking = isAgentSpeaking,
+                        isVoiceListening = isVoiceListening,
+                        isVoiceProcessing = isVoiceProcessing,
+                        voiceAmplitude = voiceAmplitude,
+                        callTimerSeconds = callTimerSeconds,
+                        callCountdownSeconds = callCountdownSeconds,
+                        claimEmailState = claimEmailState,
+                        livePolicyShowcase = livePolicyShowcase,
+                        droppedCall = droppedCall,
+                        uiLanguage = uiLanguage,
+                        autoConnectOnOpen = true,
+                        onSelectLanguage = vm::setUiLanguage,
+                        onBack = { activeOverlay = ActiveOverlay.NONE },
+                        onStartCall = { vm.startHelplineCall() },
+                        onResumeDroppedCall = vm::resumePreviousCall,
+                        onDiscardDroppedCall = vm::discardDroppedCall,
+                        onSendInput = vm::sendCallInput,
+                        onDismissPolicyShowcase = vm::clearLivePolicyShowcase,
+                        onAuthorizeGmailAndSend = { activity, onConsent ->
+                            vm.authorizeGmailAndSendPendingEmail(activity, onConsent)
+                        },
+                        onGmailConsentResult = { data ->
+                            vm.onGmailAuthorizationResult(context, data)
+                        },
+                        onCheckInsurerReply = { vm.checkInsurerEmailReplyNow(context) },
+                        onOpenFallbackEmail = { vm.openFallbackEmailComposer(context) },
+                        onOpenClaimPdf = {
+                            val file = vm.openGeneratedClaimPacketPdf(context)
+                            if (file != null) {
+                                val doc = generatedDocuments.firstOrNull { it.filePath == file.absolutePath }
+                                    ?: GeneratedDocumentRecord(
+                                        id = "claim_email_pdf",
+                                        caseId = claimEmailState.caseId,
+                                        title = "Claim Packet — ${claimEmailState.caseNumber}",
+                                        subtitle = claimEmailState.claimCategory,
+                                        schemeCode = if (claimEmailState.claimCategory.contains("LIVESTOCK", ignoreCase = true)) "E" else "G",
+                                        filePath = file.absolutePath,
+                                        helperApproved = true
+                                    )
+                                homePreviewDoc = doc to file
+                            }
+                        },
+                        onMicUnavailable = vm::showMicUnavailableNotice,
+                        onToggleMute = vm::toggleMute,
+                        onHangUp = vm::hangUpCall
+                    )
 
                     ActiveOverlay.DOCUMENTS_VAULT -> DocumentsVaultSheet(
                         uiLanguage = uiLanguage,
@@ -413,6 +473,7 @@ private fun BimaSaathiRoot(currentUserId: String = "local_bima_workspace") {
 
     homePreviewDoc?.let { (doc, file) ->
         val scriptFont = fontFamilyForScript(uiLanguage.code)
+        val isPdfFile = doc.mimeType.contains("pdf", ignoreCase = true) || file.extension.equals("pdf", ignoreCase = true)
         AlertDialog(
             onDismissRequest = { homePreviewDoc = null },
             title = {
@@ -427,6 +488,13 @@ private fun BimaSaathiRoot(currentUserId: String = "local_bima_workspace") {
                         text = "${LocalizedCopy.localizedDocSubtitle(doc, uiLanguage)}\n${LocalizedCopy.pdfFileReadyLabel(uiLanguage, file.name, file.length())}",
                         style = MaterialTheme.typography.bodyMedium.copy(fontFamily = scriptFont)
                     )
+                    if (doc.extractedSummary.isNotBlank()) {
+                        Text(
+                            text = doc.extractedSummary,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = scriptFont),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Text(
                         text = if (doc.helperApproved) {
                             LocalizedCopy.docApprovedStatus(uiLanguage)
@@ -439,23 +507,43 @@ private fun BimaSaathiRoot(currentUserId: String = "local_bima_workspace") {
                 }
             },
             confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = { ClaimPacketPdfGenerator.printPdf(context, file) },
-                        enabled = doc.helperApproved,
-                        colors = ButtonDefaults.buttonColors(containerColor = ForestSecondary)
+                        onClick = { ClaimPacketPdfGenerator.openDocument(context, file, doc.mimeType) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ForestSecondary,
+                            contentColor = androidx.compose.ui.graphics.Color(0xFF042619)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Filled.Print, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(LocalizedCopy.printLabel(uiLanguage), fontFamily = scriptFont)
+                        Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(LocalizedCopy.openPdfLabel(uiLanguage), fontFamily = scriptFont, fontWeight = FontWeight.Bold)
                     }
-                    OutlinedButton(
-                        onClick = { ClaimPacketPdfGenerator.sharePdf(context, file) },
-                        enabled = doc.helperApproved
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(LocalizedCopy.shareLabel(uiLanguage), fontFamily = scriptFont)
+                        if (isPdfFile) {
+                            OutlinedButton(
+                                onClick = { ClaimPacketPdfGenerator.printPdf(context, file) },
+                                enabled = doc.helperApproved,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Filled.Print, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(LocalizedCopy.printLabel(uiLanguage), fontFamily = scriptFont)
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { ClaimPacketPdfGenerator.shareDocument(context, file, doc.mimeType) },
+                            enabled = doc.helperApproved,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(LocalizedCopy.shareLabel(uiLanguage), fontFamily = scriptFont)
+                        }
                     }
                 }
             },
@@ -466,4 +554,10 @@ private fun BimaSaathiRoot(currentUserId: String = "local_bima_workspace") {
             }
         )
     }
+}
+
+private tailrec fun Context.findHostActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findHostActivity()
+    else -> null
 }

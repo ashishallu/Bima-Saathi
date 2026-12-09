@@ -1,7 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,24 +27,29 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.MailOutline
+import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.PhoneCallback
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,6 +71,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.gmail.ClaimEmailStatus
+import com.example.data.gmail.ClaimEmailWorkflowState
 import com.example.data.model.AppLanguage
 import com.example.data.model.DroppedCallSnapshot
 import com.example.data.model.GeneratedDocumentRecord
@@ -71,11 +80,20 @@ import com.example.data.model.UserProfileRecord
 import com.example.data.seed.LocalizedCopy
 import com.example.ui.components.GlassAmbientBackground
 import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassCircleButton
+import com.example.ui.components.GlassPillCta
+import com.example.ui.theme.CoolSilverText
 import com.example.ui.theme.ForestSecondary
-import com.example.ui.theme.RoyalBluePrimary
+import com.example.ui.theme.IceWhiteText
+import com.example.ui.theme.PeriwinkleAccent
+import com.example.ui.theme.PlatinumInk
+import com.example.ui.theme.PlatinumPillFill
 import com.example.ui.theme.UrgentCrimson
 import com.example.ui.theme.UrgentCrimsonContainer
 import com.example.ui.theme.fontFamilyForScript
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 enum class AppRoute(val route: String, val label: String) {
     HOME("home", "Home"),
@@ -90,12 +108,13 @@ enum class AppRoute(val route: String, val label: String) {
 }
 
 /**
- * Clean Single-Page Glass UI Home:
- * 1. Top bar: Quick Language Switcher pill on left + Profile Icon on top right
- * 2. NGO Title Card ("Prashanti Balamandira Trust") with rural farmer/village illustration
- * 3. Dial Helpline button directly below (connects AI Voice Helpline in chosen language)
- * 4. Recent Documents section (latest 3 generated documents + View All button)
- * 5. Floating Chatbot FAB on bottom right
+ * Industrial Dark Liquid-Glass Home Screen:
+ * 1. Editorial greeting header with frosted circular profile button, live date in cool periwinkle, and language pill
+ * 2. Prashanti Balamandira Trust smoked-glass hero card
+ * 3. Gleaming capsule GlassPillCta to dial the hands-free voice helpline
+ * 4. Live Claim Email & Coverage Status card (when active)
+ * 5. Recent Documents glass card (real generated claim packets & stored Gmail insurer docs ONLY — zero dummy data)
+ * 6. Floating frosted-glass bottom navigation dock (Home, Voice Helpline, AI Chatbot, Documents Vault)
  */
 @Composable
 fun HomeScreen(
@@ -103,18 +122,24 @@ fun HomeScreen(
     userProfile: UserProfileRecord,
     recentDocuments: List<GeneratedDocumentRecord>,
     droppedCall: DroppedCallSnapshot?,
+    claimEmailState: ClaimEmailWorkflowState = ClaimEmailWorkflowState(),
     onSelectLanguage: (AppLanguage) -> Unit,
     onOpenProfile: () -> Unit,
     onDialHelpline: () -> Unit,
     onResumeDroppedCall: () -> Unit,
+    onCheckInsurerReply: () -> Unit = {},
+    onOpenClaimPdf: () -> Unit = {},
     onOpenDocument: (GeneratedDocumentRecord) -> Unit,
     onViewAllDocuments: () -> Unit,
     onOpenChatbot: () -> Unit
 ) {
     val scriptFont = fontFamilyForScript(uiLanguage.code)
     var langMenuExpanded by remember { mutableStateOf(false) }
+    val todayFormatted = remember {
+        SimpleDateFormat("EEEE, dd MMMM yyyy", Locale.US).format(Date())
+    }
 
-    GlassAmbientBackground {
+    GlassAmbientBackground(orbCenterYFraction = 0.46f) {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
@@ -128,12 +153,56 @@ fun HomeScreen(
                     modifier = Modifier.widthIn(max = 640.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // 1. Top Header Bar: Language Switcher (left) + Profile Icon (top right)
+                    // 1. Editorial Header: Frosted Profile Avatar + Greeting/Date + Language Pill
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            GlassCircleButton(
+                                onClick = onOpenProfile,
+                                size = 48.dp,
+                                modifier = Modifier.testTag("profile_icon_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.AccountCircle,
+                                    contentDescription = "Open Profile & Aadhaar/Policy Details",
+                                    tint = IceWhiteText,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = if (userProfile.fullName.isNotBlank()) {
+                                        userProfile.fullName
+                                    } else {
+                                        LocalizedCopy.homeTitle(uiLanguage)
+                                    },
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontFamily = scriptFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 20.sp
+                                    ),
+                                    color = IceWhiteText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = todayFormatted,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 12.5.sp
+                                    ),
+                                    color = PeriwinkleAccent
+                                )
+                            }
+                        }
+
                         Box {
                             GlassCard(
                                 cornerRadius = 50.dp,
@@ -141,30 +210,30 @@ fun HomeScreen(
                                 modifier = Modifier.testTag("home_language_pill")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
                                         Icons.Filled.Language,
                                         contentDescription = "Change language",
-                                        tint = RoyalBluePrimary,
-                                        modifier = Modifier.size(18.dp)
+                                        tint = PeriwinkleAccent,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        text = "${uiLanguage.nativeName} (${uiLanguage.code})",
+                                        text = uiLanguage.nativeName,
                                         style = MaterialTheme.typography.labelLarge.copy(
                                             fontFamily = scriptFont,
                                             fontWeight = FontWeight.SemiBold
                                         ),
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = IceWhiteText
                                     )
-                                    Spacer(Modifier.width(4.dp))
+                                    Spacer(Modifier.width(2.dp))
                                     Icon(
                                         Icons.Filled.ExpandMore,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
+                                        tint = CoolSilverText,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
@@ -191,32 +260,11 @@ fun HomeScreen(
                                 }
                             }
                         }
-
-                        // Profile Icon on Top Right
-                        GlassCard(
-                            cornerRadius = 50.dp,
-                            elevated = true,
-                            modifier = Modifier.testTag("profile_icon_card")
-                        ) {
-                            IconButton(
-                                onClick = onOpenProfile,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("profile_icon_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.AccountCircle,
-                                    contentDescription = "Open Profile & Aadhaar/Policy Details",
-                                    tint = RoyalBluePrimary,
-                                    modifier = Modifier.size(30.dp)
-                                )
-                            }
-                        }
                     }
 
-                    // 2. NGO Title Card ("Prashanti Balamandira Trust") + Farmer Design
+                    // 2. Prashanti Balamandira Trust Frosted Glass Hero Card
                     GlassCard(
-                        cornerRadius = 24.dp,
+                        cornerRadius = 26.dp,
                         elevated = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -225,7 +273,7 @@ fun HomeScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(210.dp)
+                                .height(192.dp)
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.img_hero_village),
@@ -239,8 +287,8 @@ fun HomeScreen(
                                     .background(
                                         Brush.verticalGradient(
                                             colors = listOf(
-                                                Color(0x55091E3A),
-                                                Color(0xCC0B2347)
+                                                Color(0x8C151A26),
+                                                Color(0xDE161B27)
                                             )
                                         )
                                     )
@@ -256,31 +304,28 @@ fun HomeScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Surface(
-                                        color = Color.White.copy(alpha = 0.20f),
+                                        color = Color.White.copy(alpha = 0.14f),
+                                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.28f)),
                                         shape = RoundedCornerShape(50.dp)
                                     ) {
-                                        Text(
-                                            text = LocalizedCopy.homeTitle(uiLanguage),
-                                            style = MaterialTheme.typography.labelLarge.copy(
-                                                fontFamily = scriptFont,
-                                                fontWeight = FontWeight.Bold
-                                            ),
-                                            color = Color.White,
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                                        )
-                                    }
-                                    if (userProfile.fullName.isNotBlank()) {
-                                        Surface(
-                                            color = ForestSecondary.copy(alpha = 0.85f),
-                                            shape = RoundedCornerShape(50.dp)
                                         ) {
+                                            Icon(
+                                                Icons.Filled.AutoAwesome,
+                                                contentDescription = null,
+                                                tint = PeriwinkleAccent,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Spacer(Modifier.width(6.dp))
                                             Text(
-                                                text = userProfile.fullName,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = Color.White,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                text = LocalizedCopy.homeTitle(uiLanguage),
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    fontFamily = scriptFont,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                color = IceWhiteText
                                             )
                                         }
                                     }
@@ -292,28 +337,30 @@ fun HomeScreen(
                                         style = MaterialTheme.typography.headlineSmall.copy(
                                             fontFamily = scriptFont,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 23.sp,
-                                            lineHeight = 30.sp
+                                            fontSize = 22.sp,
+                                            lineHeight = 29.sp
                                         ),
-                                        color = Color.White
+                                        color = IceWhiteText
                                     )
                                     Spacer(Modifier.height(4.dp))
                                     Text(
                                         text = LocalizedCopy.homeSubtitle(uiLanguage),
                                         style = MaterialTheme.typography.bodyMedium.copy(
                                             fontFamily = scriptFont,
-                                            fontSize = 14.sp
+                                            fontSize = 13.5.sp
                                         ),
-                                        color = Color.White.copy(alpha = 0.92f)
+                                        color = CoolSilverText
                                     )
                                 }
                             }
                         }
 
-                        // Subtle Trust Rule Footer Strip inside the NGO card
-                        Surface(
-                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
-                            modifier = Modifier.fillMaxWidth()
+                        // Subtle Frosted Trust Guidance Strip
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color.White.copy(alpha = 0.05f))
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
                         ) {
                             Text(
                                 text = LocalizedCopy.hardRuleBannerShort(uiLanguage),
@@ -321,103 +368,228 @@ fun HomeScreen(
                                     fontFamily = scriptFont,
                                     lineHeight = 18.sp
                                 ),
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                color = PeriwinkleAccent
                             )
                         }
                     }
 
-                    // 3. Dial Helpline Primary Button directly below NGO Card
-                    GlassCard(
-                        cornerRadius = 22.dp,
-                        elevated = true,
-                        modifier = Modifier.fillMaxWidth()
+                    // 3. Signature Gleaming Glass Pill CTA — Dial Voice Helpline
+                    GlassPillCta(
+                        onClick = onDialHelpline,
+                        accentTint = ForestSecondary,
+                        modifier = Modifier.testTag("dial_helpline_button")
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Button(
-                                onClick = onDialHelpline,
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = ForestSecondary,
-                                    contentColor = Color.White
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(ForestSecondary.copy(alpha = 0.28f))
+                                .border(1.dp, ForestSecondary.copy(alpha = 0.70f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Call,
+                                contentDescription = null,
+                                tint = Color(0xFFA7F3D0),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = LocalizedCopy.dialHelplineLabel(uiLanguage),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = scriptFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.5.sp
                                 ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(64.dp)
-                                    .testTag("dial_helpline_button")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.22f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Call,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                                Spacer(Modifier.width(12.dp))
-                                Column(horizontalAlignment = Alignment.Start) {
-                                    Text(
-                                        text = LocalizedCopy.dialHelplineLabel(uiLanguage),
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontFamily = scriptFont,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 18.sp
-                                        ),
-                                        color = Color.White
-                                    )
-                                    Text(
-                                        text = LocalizedCopy.dialHelplineSubLabel(uiLanguage),
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontFamily = scriptFont
-                                        ),
-                                        color = Color.White.copy(alpha = 0.90f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
+                                color = IceWhiteText
+                            )
+                            Text(
+                                text = LocalizedCopy.dialHelplineSubLabel(uiLanguage),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = scriptFont),
+                                color = CoolSilverText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                            contentDescription = null,
+                            tint = IceWhiteText.copy(alpha = 0.75f),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
 
-                            if (droppedCall != null) {
-                                Spacer(Modifier.height(10.dp))
-                                Surface(
-                                    onClick = onResumeDroppedCall,
-                                    color = UrgentCrimsonContainer,
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("home_resume_dropped_banner")
+                    if (droppedCall != null) {
+                        Surface(
+                            onClick = onResumeDroppedCall,
+                            color = UrgentCrimsonContainer,
+                            border = BorderStroke(1.dp, UrgentCrimson.copy(alpha = 0.50f)),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("home_resume_dropped_banner")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Filled.PhoneCallback,
+                                    contentDescription = null,
+                                    tint = UrgentCrimson,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = "${LocalizedCopy.resumeDroppedCallLabel(uiLanguage)} (${droppedCall.language.nativeName})",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = scriptFont),
+                                    color = IceWhiteText
+                                )
+                            }
+                        }
+                    }
+
+                    // 4. Live Claim Email & Coverage Status Glass Card (when active)
+                    if (claimEmailState.status != ClaimEmailStatus.IDLE) {
+                        val isVerified = claimEmailState.status == ClaimEmailStatus.REPLY_PROCESSED &&
+                            claimEmailState.coverageAnalysis != null
+                        GlassCard(
+                            cornerRadius = 24.dp,
+                            elevated = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("home_claim_email_status_card")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isVerified) ForestSecondary.copy(alpha = 0.22f)
+                                                else PeriwinkleAccent.copy(alpha = 0.20f)
+                                            )
                                     ) {
                                         Icon(
-                                            Icons.Filled.PhoneCallback,
+                                            imageVector = if (isVerified) Icons.Filled.MarkEmailRead else Icons.Filled.MailOutline,
                                             contentDescription = null,
-                                            tint = UrgentCrimson,
+                                            tint = if (isVerified) ForestSecondary else PeriwinkleAccent,
                                             modifier = Modifier.size(20.dp)
                                         )
-                                        Spacer(Modifier.width(8.dp))
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "${LocalizedCopy.resumeDroppedCallLabel(uiLanguage)} (${droppedCall.language.nativeName})",
-                                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = scriptFont),
-                                            color = UrgentCrimson
+                                            text = if (isVerified) {
+                                                LocalizedCopy.coverageVerifiedTitle(uiLanguage)
+                                            } else {
+                                                LocalizedCopy.claimEmailCardTitle(uiLanguage)
+                                            },
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontFamily = scriptFont,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = IceWhiteText
+                                        )
+                                        Text(
+                                            text = "${claimEmailState.caseNumber} • ${claimEmailState.recipientEmail}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = CoolSilverText,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
+                                }
+                                when (claimEmailState.status) {
+                                    ClaimEmailStatus.SENDING, ClaimEmailStatus.CHECKING_REPLY -> {
+                                        LinearProgressIndicator(
+                                            color = ForestSecondary,
+                                            trackColor = Color.White.copy(alpha = 0.12f),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(999.dp))
+                                        )
+                                    }
+                                    ClaimEmailStatus.WAITING_FOR_REPLY -> {
+                                        Text(
+                                            text = LocalizedCopy.waitingForReplyLabel(uiLanguage),
+                                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = scriptFont),
+                                            color = PeriwinkleAccent
+                                        )
+                                        OutlinedButton(
+                                            onClick = onCheckInsurerReply,
+                                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("home_check_insurer_reply_button")
+                                        ) {
+                                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp), tint = IceWhiteText)
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = LocalizedCopy.checkInsurerReplyLabel(uiLanguage),
+                                                fontFamily = scriptFont,
+                                                color = IceWhiteText
+                                            )
+                                        }
+                                    }
+                                    ClaimEmailStatus.REPLY_PROCESSED -> {
+                                        val ca = claimEmailState.coverageAnalysis
+                                        if (ca != null) {
+                                            Text(
+                                                text = "${LocalizedCopy.eligibleClaimBannerTitle(uiLanguage)}: ${ca.eligibleClaimAmount.ifBlank { ca.remainingCoverage }}",
+                                                style = MaterialTheme.typography.titleSmall.copy(
+                                                    fontFamily = scriptFont,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                color = ForestSecondary
+                                            )
+                                            Text(
+                                                text = ca.procedureOrClaimEligibility,
+                                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = scriptFont),
+                                                color = CoolSilverText,
+                                                maxLines = 3,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Button(
+                                                onClick = onOpenClaimPdf,
+                                                shape = RoundedCornerShape(14.dp),
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = ForestSecondary,
+                                                    contentColor = Color(0xFF042619)
+                                                ),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(48.dp)
+                                                    .testTag("home_open_claim_pdf_button")
+                                            ) {
+                                                Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(
+                                                    text = LocalizedCopy.openClaimPacketLabel(uiLanguage),
+                                                    fontFamily = scriptFont,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                    }
+                                    else -> Unit
                                 }
                             }
                         }
                     }
 
-                    // 4. Documents Section: Recently 3 Generated Documents + View All
+                    // 5. Recent Documents Glass Card (100% Real Data Only)
                     GlassCard(
-                        cornerRadius = 22.dp,
+                        cornerRadius = 24.dp,
                         elevated = false,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -434,9 +606,9 @@ fun HomeScreen(
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontFamily = scriptFont,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 18.sp
+                                        fontSize = 17.5.sp
                                     ),
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = IceWhiteText
                                 )
                                 TextButton(
                                     onClick = onViewAllDocuments,
@@ -446,35 +618,64 @@ fun HomeScreen(
                                         text = LocalizedCopy.viewAllLabel(uiLanguage),
                                         style = MaterialTheme.typography.labelLarge.copy(
                                             fontFamily = scriptFont,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.SemiBold
                                         ),
-                                        color = RoyalBluePrimary
+                                        color = PeriwinkleAccent
                                     )
                                 }
                             }
 
                             Spacer(Modifier.height(6.dp))
 
-                            val topThree = recentDocuments.take(3)
-                            if (topThree.isEmpty()) {
-                                Text(
-                                    text = LocalizedCopy.noDocsYetLabel(uiLanguage),
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = scriptFont),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(vertical = 8.dp)
-                                )
+                            val topFour = recentDocuments.take(4)
+                            if (topFour.isEmpty()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(Color.White.copy(alpha = 0.04f))
+                                        .border(0.8.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .clip(CircleShape)
+                                            .background(PeriwinkleAccent.copy(alpha = 0.14f))
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.FolderOpen,
+                                            contentDescription = null,
+                                            tint = PeriwinkleAccent,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = LocalizedCopy.noDocsYetLabel(uiLanguage),
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontFamily = scriptFont,
+                                            lineHeight = 19.sp
+                                        ),
+                                        color = CoolSilverText,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             } else {
-                                topThree.forEachIndexed { idx, doc ->
+                                topFour.forEachIndexed { idx, doc ->
                                     if (idx > 0) {
                                         HorizontalDivider(
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                            color = Color.White.copy(alpha = 0.10f),
                                             modifier = Modifier.padding(vertical = 8.dp)
                                         )
                                     }
+                                    val isEmailDoc = doc.sourceType == "INSURER_EMAIL_DOC"
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(RoundedCornerShape(14.dp))
                                             .clickable { onOpenDocument(doc) }
                                             .padding(vertical = 6.dp, horizontal = 4.dp)
                                             .testTag("recent_doc_item_$idx"),
@@ -483,15 +684,24 @@ fun HomeScreen(
                                         Box(
                                             modifier = Modifier
                                                 .size(44.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(RoyalBluePrimary.copy(alpha = 0.12f)),
+                                                .clip(RoundedCornerShape(13.dp))
+                                                .background(
+                                                    if (isEmailDoc) ForestSecondary.copy(alpha = 0.18f)
+                                                    else PeriwinkleAccent.copy(alpha = 0.18f)
+                                                )
+                                                .border(
+                                                    0.8.dp,
+                                                    if (isEmailDoc) ForestSecondary.copy(alpha = 0.45f)
+                                                    else PeriwinkleAccent.copy(alpha = 0.38f),
+                                                    RoundedCornerShape(13.dp)
+                                                ),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Filled.Description,
+                                                imageVector = if (isEmailDoc) Icons.Filled.MarkEmailRead else Icons.Filled.Description,
                                                 contentDescription = null,
-                                                tint = RoyalBluePrimary,
-                                                modifier = Modifier.size(22.dp)
+                                                tint = if (isEmailDoc) ForestSecondary else PeriwinkleAccent,
+                                                modifier = Modifier.size(21.dp)
                                             )
                                         }
                                         Spacer(Modifier.width(12.dp))
@@ -501,24 +711,24 @@ fun HomeScreen(
                                                 style = MaterialTheme.typography.titleSmall.copy(
                                                     fontFamily = scriptFont,
                                                     fontWeight = FontWeight.SemiBold,
-                                                    fontSize = 15.sp
+                                                    fontSize = 14.5.sp
                                                 ),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
-                                                color = MaterialTheme.colorScheme.onSurface
+                                                color = IceWhiteText
                                             )
                                             Text(
                                                 text = "${LocalizedCopy.localizedDocSubtitle(doc, uiLanguage)} • ${doc.createdDateLabel}",
                                                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = scriptFont),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = CoolSilverText
                                             )
                                         }
                                         if (doc.helperApproved) {
                                             Icon(
                                                 imageVector = Icons.Filled.VerifiedUser,
-                                                contentDescription = "Helper approved",
+                                                contentDescription = "Verified",
                                                 tint = ForestSecondary,
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -527,8 +737,8 @@ fun HomeScreen(
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                                             contentDescription = "Open document",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(14.dp)
+                                            tint = CoolSilverText,
+                                            modifier = Modifier.size(13.dp)
                                         )
                                     }
                                 }
@@ -536,30 +746,130 @@ fun HomeScreen(
                         }
                     }
 
-                    // Bottom clearance so Floating Chatbot FAB never overlaps last card
-                    Spacer(Modifier.height(84.dp))
+                    // Bottom clearance for the Floating Liquid-Glass Dock
+                    Spacer(Modifier.height(96.dp))
                 }
             }
 
-            // 5. Floating Chatbot Icon at Bottom Right
-            FloatingActionButton(
-                onClick = onOpenChatbot,
-                shape = CircleShape,
-                containerColor = RoyalBluePrimary,
-                contentColor = Color.White,
-                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 8.dp),
+            // 6. Signature Floating Liquid-Glass Bottom Dock (Modeled on Screenshot 2)
+            Box(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
+                    .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(end = 20.dp, bottom = 20.dp)
-                    .size(62.dp)
-                    .testTag("floating_chatbot_fab")
+                    .padding(horizontal = 18.dp, vertical = 14.dp)
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth()
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Chat,
-                    contentDescription = LocalizedCopy.chatbotTitle(uiLanguage),
-                    modifier = Modifier.size(28.dp)
-                )
+                val dockShape = RoundedCornerShape(34.dp)
+                Surface(
+                    shape = dockShape,
+                    color = Color.Transparent,
+                    border = BorderStroke(
+                        1.1.dp,
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color(0x66FFFFFF),
+                                Color(0x1CFFFFFF),
+                                Color(0x40FFFFFF)
+                            )
+                        )
+                    ),
+                    shadowElevation = 16.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color(0xC2323848), Color(0xDB202430))
+                                ),
+                                dockShape
+                            )
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Active Home White Pearl Pill
+                        Surface(
+                            shape = RoundedCornerShape(26.dp),
+                            color = PlatinumPillFill,
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 18.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Home,
+                                    contentDescription = "Home",
+                                    tint = PlatinumInk,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = LocalizedCopy.moduleLabel("HOME", uiLanguage).ifBlank { "Home" },
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = scriptFont,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = PlatinumInk
+                                )
+                            }
+                        }
+
+                        // Voice Helpline Dock Action
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onDialHelpline)
+                                .testTag("dock_call_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Call,
+                                contentDescription = LocalizedCopy.dialHelplineLabel(uiLanguage),
+                                tint = ForestSecondary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+
+                        // AI Chatbot Sparkle Dock Action (kept testTag = floating_chatbot_fab for compatibility)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onOpenChatbot)
+                                .testTag("floating_chatbot_fab")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AutoAwesome,
+                                contentDescription = LocalizedCopy.chatbotTitle(uiLanguage),
+                                tint = PeriwinkleAccent,
+                                modifier = Modifier.size(23.dp)
+                            )
+                        }
+
+                        // Documents Vault Dock Action
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onViewAllDocuments)
+                                .testTag("dock_documents_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Description,
+                                contentDescription = LocalizedCopy.documentsAndSupportTitle(uiLanguage),
+                                tint = IceWhiteText.copy(alpha = 0.88f),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
     }

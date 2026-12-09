@@ -5,12 +5,23 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -31,18 +42,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,8 +62,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,23 +73,46 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.R
 import com.example.data.model.AppLanguage
 import com.example.data.model.ChatMessageItem
 import com.example.data.model.ExtractedPolicyDraft
 import com.example.data.seed.LocalizedCopy
 import com.example.ui.components.GlassAmbientBackground
-import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassCircleButton
+import com.example.ui.theme.CoolSilverText
 import com.example.ui.theme.ForestSecondary
-import com.example.ui.theme.RoyalBluePrimary
+import com.example.ui.theme.IceWhiteText
+import com.example.ui.theme.ObsidianBase
+import com.example.ui.theme.PeriwinkleAccent
+import com.example.ui.theme.PlatinumBubbleBottom
+import com.example.ui.theme.PlatinumBubbleTop
+import com.example.ui.theme.PlatinumInk
+import com.example.ui.theme.PlatinumMutedInk
+import com.example.ui.theme.PlatinumPillFill
+import com.example.ui.theme.UrgentCrimson
 import com.example.ui.theme.fontFamilyForScript
 
+/**
+ * Industrial Flagship Dark Liquid-Glass AI Chatbot:
+ * - Centered luminous frosted obsidian sphere with breathing 3D sculptural liquid-chrome emblem
+ * - Floating circular specular-glass header controls (Back & Language)
+ * - Platinum light-glass AI bubbles with ultra-crisp dark typography & deep sapphire-glass user bubbles
+ * - Signature floating pearl-white pill input dock with paperclip photo scanner, sparkle badge & obsidian send orb
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChatbotSheet(
@@ -101,6 +132,26 @@ fun ChatbotSheet(
     val listState = rememberLazyListState()
     var inputText by remember { mutableStateOf("") }
     var langMenuExpanded by remember { mutableStateOf(false) }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "chatbot_orb_pulse")
+    val orbBreath by infiniteTransition.animateFloat(
+        initialValue = 0.985f,
+        targetValue = if (isStreaming) 1.045f else 1.015f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isStreaming) 1200 else 3200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "orb_scale"
+    )
+    val emblemBreath by infiniteTransition.animateFloat(
+        initialValue = 0.97f,
+        targetValue = if (isStreaming) 1.06f else 1.02f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isStreaming) 950 else 2800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "emblem_scale"
+    )
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -122,14 +173,18 @@ fun ChatbotSheet(
             )
         }
     }
+    val isInitialState = messages.isEmpty()
 
-    LaunchedEffect(visibleMessages.size) {
+    LaunchedEffect(visibleMessages.size, isStreaming) {
         if (visibleMessages.isNotEmpty()) {
             listState.animateScrollToItem(visibleMessages.lastIndex)
         }
     }
 
-    GlassAmbientBackground {
+    GlassAmbientBackground(
+        orbCenterYFraction = 0.50f,
+        orbScale = orbBreath
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -138,426 +193,602 @@ fun ChatbotSheet(
                 .imePadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Header
-            Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                shadowElevation = 3.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("chatbot_back_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close Chatbot")
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(RoyalBluePrimary.copy(alpha = 0.14f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.SmartToy, contentDescription = null, tint = RoyalBluePrimary)
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = LocalizedCopy.chatbotTitle(uiLanguage),
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = scriptFont,
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
-                        Text(
-                            text = LocalizedCopy.chatbotSubtitle(uiLanguage),
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = scriptFont),
-                            color = ForestSecondary
-                        )
-                    }
-                    Box {
-                        OutlinedButton(
-                            onClick = { langMenuExpanded = true },
-                            shape = CircleShape,
-                            modifier = Modifier.testTag("chatbot_language_pill")
-                        ) {
-                            Icon(Icons.Filled.Language, contentDescription = "Language", modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(uiLanguage.code, fontWeight = FontWeight.Bold)
-                            Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.size(16.dp))
-                        }
-                        DropdownMenu(
-                            expanded = langMenuExpanded,
-                            onDismissRequest = { langMenuExpanded = false }
-                        ) {
-                            AppLanguage.entries.forEach { lang ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            "${lang.nativeName} (${lang.displayName})",
-                                            fontFamily = fontFamilyForScript(lang.code),
-                                            fontWeight = if (lang == uiLanguage) FontWeight.Bold else FontWeight.Normal
-                                        )
-                                    },
-                                    onClick = {
-                                        langMenuExpanded = false
-                                        onSelectLanguage(lang)
-                                    },
-                                    modifier = Modifier.testTag("chatbot_lang_option_${lang.code.lowercase()}")
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Quick Topic Suggestions & Paper Upload Action
-            FlowRow(
+            // Minimal Luxury Top Bar with Floating Circular Specular Glass Buttons
+            Row(
                 modifier = Modifier
                     .widthIn(max = 680.dp)
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                AssistChip(
-                    onClick = {
-                        photoPickerLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    },
-                    enabled = !isStreaming,
-                    leadingIcon = {
-                        Icon(
-                            Icons.Filled.AddPhotoAlternate,
-                            contentDescription = null,
-                            tint = ForestSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    },
-                    label = {
-                        Text(
-                            LocalizedCopy.uploadPaperLabel(uiLanguage),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = scriptFont,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        )
-                    },
-                    modifier = Modifier.testTag("chatbot_upload_photo_chip")
+                GlassCircleButton(
+                    onClick = onDismiss,
+                    size = 48.dp,
+                    modifier = Modifier.testTag("chatbot_back_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Close Chatbot",
+                        tint = IceWhiteText,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+
+                Text(
+                    text = LocalizedCopy.chatbotTitle(uiLanguage),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = scriptFont,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 18.sp
+                    ),
+                    color = IceWhiteText,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
                 )
 
-                val quickPrompts = LocalizedCopy.chatbotQuickPrompts(uiLanguage)
-                quickPrompts.forEach { q ->
-                    AssistChip(
-                        onClick = { onSendMessage(q) },
-                        enabled = !isStreaming,
-                        label = {
+                Box {
+                    GlassCircleButton(
+                        onClick = { langMenuExpanded = true },
+                        size = 48.dp,
+                        modifier = Modifier.testTag("chatbot_language_pill")
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Filled.Language,
+                                contentDescription = "Language",
+                                tint = PeriwinkleAccent,
+                                modifier = Modifier.size(16.dp)
+                            )
                             Text(
-                                q,
-                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = scriptFont)
+                                text = uiLanguage.code,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 9.5.sp
+                                ),
+                                color = IceWhiteText
                             )
                         }
-                    )
+                    }
+                    DropdownMenu(
+                        expanded = langMenuExpanded,
+                        onDismissRequest = { langMenuExpanded = false }
+                    ) {
+                        AppLanguage.entries.forEach { lang ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "${lang.nativeName} (${lang.displayName})",
+                                        fontFamily = fontFamilyForScript(lang.code),
+                                        fontWeight = if (lang == uiLanguage) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                onClick = {
+                                    langMenuExpanded = false
+                                    onSelectLanguage(lang)
+                                },
+                                modifier = Modifier.testTag("chatbot_lang_option_${lang.code.lowercase()}")
+                            )
+                        }
+                    }
                 }
             }
 
-            // Chat History
+            // Main Conversation + Floating 3D Emblem Stage
             LazyColumn(
                 state = listState,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier
                     .weight(1f)
                     .widthIn(max = 680.dp)
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(visibleMessages, key = { it.id }) { msg ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = if (msg.isUser) Arrangement.End else Arrangement.Start
-                    ) {
-                        GlassCard(
-                            cornerRadius = 18.dp,
-                            elevated = !msg.isUser,
-                            modifier = Modifier.widthIn(max = 520.dp)
+                    ChatMessageBubble(
+                        msg = msg,
+                        uiLanguage = uiLanguage,
+                        scriptFont = scriptFont,
+                        onSaveExtractedPolicy = onSaveExtractedPolicy,
+                        onOpenUrl = { url ->
+                            try { uriHandler.openUri(url) } catch (_: Exception) {}
+                        }
+                    )
+                }
+
+                // Hero 3D Sculptural Chrome Emblem + Status Line inside the luminous central glass orb
+                if (isInitialState) {
+                    item(key = "hero_emblem_stage") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 22.dp, bottom = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Surface(
-                                color = if (msg.isUser) {
-                                    RoyalBluePrimary.copy(alpha = 0.90f)
-                                } else {
-                                    Color.Transparent
-                                },
-                                shape = RoundedCornerShape(18.dp)
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
-                                    if (!msg.imageUri.isNullOrBlank()) {
-                                        AsyncImage(
-                                            model = msg.imageUri,
-                                            contentDescription = LocalizedCopy.uploadPaperLabel(uiLanguage),
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(min = 120.dp, max = 220.dp)
-                                                .clip(RoundedCornerShape(12.dp))
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(104.dp)
+                                    .scale(emblemBreath)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.radialGradient(
+                                            colors = listOf(
+                                                Color(0xFF33394A),
+                                                Color(0xFF1F2330)
+                                            )
                                         )
-                                        Spacer(Modifier.height(8.dp))
-                                    }
-
-                                    Text(
-                                        text = msg.text,
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = scriptFont),
-                                        color = if (msg.isUser) Color.White else MaterialTheme.colorScheme.onSurface
                                     )
+                                    .border(
+                                        width = 1.4.dp,
+                                        brush = Brush.linearGradient(
+                                            colors = listOf(
+                                                Color(0x80FFFFFF),
+                                                Color(0x209CB4EE),
+                                                Color(0x45FFFFFF)
+                                            )
+                                        ),
+                                        shape = CircleShape
+                                    )
+                                    .padding(6.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.img_chatbot_emblem_1796843104637),
+                                    contentDescription = "Bima Saathi AI Emblem",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                )
+                            }
 
-                                    val extracted = msg.extractedPolicy
-                                    if (extracted != null) {
-                                        Spacer(Modifier.height(10.dp))
-                                        Surface(
-                                            color = ForestSecondary.copy(alpha = 0.10f),
-                                            shape = RoundedCornerShape(14.dp),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .testTag("chatbot_extracted_card_${msg.id}")
-                                        ) {
-                                            Column(
-                                                modifier = Modifier.padding(12.dp),
-                                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                                ) {
-                                                    Icon(
-                                                        Icons.Filled.Description,
-                                                        contentDescription = null,
-                                                        tint = ForestSecondary,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                    Text(
-                                                        text = LocalizedCopy.extractedDetailsHeader(uiLanguage),
-                                                        style = MaterialTheme.typography.titleSmall.copy(
-                                                            fontFamily = scriptFont,
-                                                            fontWeight = FontWeight.Bold
-                                                        ),
-                                                        color = ForestSecondary
-                                                    )
-                                                }
-                                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                                                ExtractedFieldRow(
-                                                    label = LocalizedCopy.insuranceProviderLabel(uiLanguage),
-                                                    value = extracted.insurer,
-                                                    scriptFont = scriptFont
-                                                )
-                                                ExtractedFieldRow(
-                                                    label = LocalizedCopy.policyTypeLabel(uiLanguage),
-                                                    value = "${extracted.schemeCode} • ${extracted.schemeName}",
-                                                    scriptFont = scriptFont
-                                                )
-                                                ExtractedFieldRow(
-                                                    label = LocalizedCopy.policyNumberLabel(uiLanguage),
-                                                    value = extracted.policyNumber,
-                                                    scriptFont = scriptFont
-                                                )
-                                                ExtractedFieldRow(
-                                                    label = LocalizedCopy.memberLabel(uiLanguage),
-                                                    value = extracted.memberName,
-                                                    scriptFont = scriptFont
-                                                )
-                                                ExtractedFieldRow(
-                                                    label = LocalizedCopy.nomineeLabel(uiLanguage),
-                                                    value = extracted.nomineeName,
-                                                    scriptFont = scriptFont
-                                                )
-                                                ExtractedFieldRow(
-                                                    label = LocalizedCopy.sumInsuredLabel(uiLanguage),
-                                                    value = extracted.sumInsured,
-                                                    scriptFont = scriptFont
-                                                )
-                                                ExtractedFieldRow(
-                                                    label = LocalizedCopy.premiumLabel(uiLanguage),
-                                                    value = extracted.premium,
-                                                    scriptFont = scriptFont
-                                                )
-                                                if (extracted.startDate.isNotBlank() || extracted.endDate.isNotBlank()) {
-                                                    ExtractedFieldRow(
-                                                        label = LocalizedCopy.validityLabel(uiLanguage),
-                                                        value = "${extracted.startDate} → ${extracted.endDate}".trim(),
-                                                        scriptFont = scriptFont
-                                                    )
-                                                }
-                                                if (extracted.exclusions.isNotEmpty()) {
-                                                    Text(
-                                                        text = "${LocalizedCopy.exclusionsLabel(uiLanguage)}: ${extracted.exclusions.joinToString("; ")}",
-                                                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = scriptFont),
-                                                        color = MaterialTheme.colorScheme.error
-                                                    )
-                                                }
-                                                Spacer(Modifier.height(6.dp))
-                                                Button(
-                                                    onClick = { onSaveExtractedPolicy(msg.id, extracted) },
-                                                    enabled = !msg.policySaved,
-                                                    colors = ButtonDefaults.buttonColors(
-                                                        containerColor = ForestSecondary,
-                                                        disabledContainerColor = ForestSecondary.copy(alpha = 0.45f)
-                                                    ),
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .height(48.dp)
-                                                        .testTag("chatbot_save_extracted_policy_${msg.id}")
-                                                ) {
-                                                    Icon(
-                                                        if (msg.policySaved) Icons.Filled.CheckCircle else Icons.Filled.Save,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                    Spacer(Modifier.width(6.dp))
-                                                    Text(
-                                                        text = if (msg.policySaved) {
-                                                            LocalizedCopy.savedToProfilePolicyLabel(uiLanguage)
-                                                        } else {
-                                                            LocalizedCopy.saveToProfilePolicyLabel(uiLanguage)
-                                                        },
-                                                        fontFamily = scriptFont,
-                                                        fontWeight = FontWeight.SemiBold
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
+                            Spacer(Modifier.height(14.dp))
 
-                                    if (msg.citations.isNotEmpty()) {
-                                        Spacer(Modifier.height(8.dp))
-                                        Text(
-                                            text = LocalizedCopy.liveSourcesLabel(uiLanguage),
-                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = scriptFont),
-                                            color = ForestSecondary,
-                                            fontWeight = FontWeight.Bold
+                            Text(
+                                text = chatbotReadyLine(uiLanguage, isStreaming),
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = scriptFont,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 13.5.sp
+                                ),
+                                color = PeriwinkleAccent,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 24.dp)
+                            )
+
+                            Spacer(Modifier.height(26.dp))
+
+                            // Sleek Translucent Frosted Quick-Start Pills
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp)
+                            ) {
+                                FrostedPromptPill(
+                                    label = LocalizedCopy.uploadPaperLabel(uiLanguage),
+                                    scriptFont = scriptFont,
+                                    accent = true,
+                                    onClick = {
+                                        photoPickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                         )
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            msg.citations.take(4).forEach { (title, url) ->
-                                                AssistChip(
-                                                    onClick = {
-                                                        try {
-                                                            uriHandler.openUri(url)
-                                                        } catch (_: Exception) {
-                                                        }
-                                                    },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            Icons.Filled.Public,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(14.dp)
-                                                        )
-                                                    },
-                                                    label = {
-                                                        Text(
-                                                            title.take(32),
-                                                            style = MaterialTheme.typography.labelSmall
-                                                        )
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
+                                    },
+                                    modifier = Modifier.testTag("chatbot_upload_photo_chip")
+                                )
+                                LocalizedCopy.chatbotQuickPrompts(uiLanguage).take(3).forEach { q ->
+                                    FrostedPromptPill(
+                                        label = q,
+                                        scriptFont = scriptFont,
+                                        accent = false,
+                                        onClick = { onSendMessage(q) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else if (isStreaming) {
+                    item(key = "streaming_status_indicator") {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_chatbot_emblem_1796843104637),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .scale(emblemBreath)
+                                    .clip(CircleShape)
+                                    .border(1.dp, Color(0x66FFFFFF), CircleShape)
+                            )
+                            Text(
+                                text = chatbotReadyLine(uiLanguage, isStreaming = true),
+                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = scriptFont),
+                                color = PeriwinkleAccent
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Signature Floating Pearl-White Pill Input Bar (Exact flagship glass dock geometry)
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 680.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(32.dp),
+                    color = PlatinumPillFill,
+                    border = BorderStroke(
+                        1.dp,
+                        Brush.linearGradient(listOf(Color.White, Color(0x99C7D0E4)))
+                    ),
+                    shadowElevation = 14.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 6.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Left Paperclip / Scan Policy Paper Button
+                        IconButton(
+                            onClick = {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            enabled = !isStreaming,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("chatbot_upload_photo_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AttachFile,
+                                contentDescription = LocalizedCopy.uploadPaperLabel(uiLanguage),
+                                tint = PlatinumMutedInk,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+
+                        // Borderless Clean Input Field
+                        Box(
+                            contentAlignment = Alignment.CenterStart,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 4.dp, vertical = 8.dp)
+                        ) {
+                            if (inputText.isEmpty()) {
+                                Text(
+                                    text = LocalizedCopy.chatbotPlaceholder(uiLanguage),
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontFamily = scriptFont,
+                                        fontSize = 15.5.sp
+                                    ),
+                                    color = PlatinumMutedInk.copy(alpha = 0.78f),
+                                    maxLines = 1
+                                )
+                            }
+                            BasicTextField(
+                                value = inputText,
+                                onValueChange = { inputText = it },
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                    fontFamily = scriptFont,
+                                    fontSize = 15.5.sp,
+                                    color = PlatinumInk
+                                ),
+                                cursorBrush = SolidColor(ObsidianBase),
+                                maxLines = 4,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("chatbot_text_input")
+                            )
+                        }
+
+                        // Subtle Sparkle AI Badge
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AutoAwesome,
+                                contentDescription = null,
+                                tint = PlatinumInk.copy(alpha = 0.75f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        // Dark Obsidian Circular Send Action Button
+                        val canSend = inputText.isNotBlank() && !isStreaming
+                        Surface(
+                            onClick = {
+                                if (canSend) {
+                                    onSendMessage(inputText.trim())
+                                    inputText = ""
+                                }
+                            },
+                            enabled = canSend,
+                            shape = CircleShape,
+                            color = if (canSend) Color(0xFF1A1E29) else Color(0xFF2B3040),
+                            modifier = Modifier
+                                .size(46.dp)
+                                .testTag("chatbot_send_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                if (isStreaming) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                        color = IceWhiteText
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.Send,
+                                        contentDescription = "Send question",
+                                        tint = if (canSend) Color.White else Color.White.copy(alpha = 0.55f),
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
 
-            // Message Input Bar with Photo Picker & Send
-            Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                tonalElevation = 4.dp,
-                modifier = Modifier.fillMaxWidth()
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChatMessageBubble(
+    msg: ChatMessageItem,
+    uiLanguage: AppLanguage,
+    scriptFont: androidx.compose.ui.text.font.FontFamily,
+    onSaveExtractedPolicy: (String, ExtractedPolicyDraft) -> Unit,
+    onOpenUrl: (String) -> Unit
+) {
+    val isUser = msg.isUser
+    val bubbleShape = if (isUser) {
+        RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 22.dp, bottomEnd = 6.dp)
+    } else {
+        RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomEnd = 22.dp, bottomStart = 6.dp)
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
+    ) {
+        val bgBrush = if (isUser) {
+            Brush.verticalGradient(
+                colors = listOf(Color(0xD9384972), Color(0xE6263250))
+            )
+        } else {
+            Brush.verticalGradient(
+                colors = listOf(PlatinumBubbleTop, PlatinumBubbleBottom)
+            )
+        }
+        val rimBrush = if (isUser) {
+            Brush.linearGradient(listOf(Color(0x66B4C9FF), Color(0x22FFFFFF)))
+        } else {
+            Brush.linearGradient(listOf(Color(0xCCFFFFFF), Color(0x40FFFFFF)))
+        }
+
+        Surface(
+            shape = bubbleShape,
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, rimBrush),
+            shadowElevation = if (isUser) 6.dp else 10.dp,
+            modifier = Modifier.widthIn(max = 500.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .background(bgBrush, bubbleShape)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .widthIn(max = 680.dp)
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    IconButton(
-                        onClick = {
-                            photoPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        },
-                        enabled = !isStreaming,
+                if (!msg.imageUri.isNullOrBlank()) {
+                    AsyncImage(
+                        model = msg.imageUri,
+                        contentDescription = LocalizedCopy.uploadPaperLabel(uiLanguage),
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(ForestSecondary.copy(alpha = 0.14f))
-                            .testTag("chatbot_upload_photo_button")
-                    ) {
-                        Icon(
-                            Icons.Filled.AddPhotoAlternate,
-                            contentDescription = LocalizedCopy.uploadPaperLabel(uiLanguage),
-                            tint = ForestSecondary
-                        )
-                    }
-
-                    OutlinedTextField(
-                        value = inputText,
-                        onValueChange = { inputText = it },
-                        placeholder = {
-                            Text(
-                                LocalizedCopy.chatbotPlaceholder(uiLanguage),
-                                fontFamily = scriptFont
-                            )
-                        },
-                        maxLines = 3,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("chatbot_text_input")
+                            .fillMaxWidth()
+                            .heightIn(min = 120.dp, max = 220.dp)
+                            .clip(RoundedCornerShape(14.dp))
                     )
+                    Spacer(Modifier.height(10.dp))
+                }
+
+                Text(
+                    text = msg.text,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = scriptFont,
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp
+                    ),
+                    color = if (isUser) IceWhiteText else PlatinumInk
+                )
+
+                val extracted = msg.extractedPolicy
+                if (extracted != null) {
+                    Spacer(Modifier.height(12.dp))
                     Surface(
-                        onClick = {
-                            if (inputText.isNotBlank() && !isStreaming) {
-                                onSendMessage(inputText)
-                                inputText = ""
-                            }
-                        },
-                        enabled = inputText.isNotBlank() && !isStreaming,
-                        shape = CircleShape,
-                        color = if (inputText.isNotBlank() && !isStreaming) RoyalBluePrimary else MaterialTheme.colorScheme.surfaceVariant,
+                        color = Color(0xFF1D2230),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, ForestSecondary.copy(alpha = 0.45f)),
                         modifier = Modifier
-                            .size(50.dp)
-                            .testTag("chatbot_send_button")
+                            .fillMaxWidth()
+                            .testTag("chatbot_extracted_card_${msg.id}")
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            if (isStreaming) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(22.dp),
-                                    strokeWidth = 2.dp,
-                                    color = RoyalBluePrimary
-                                )
-                            } else {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
                                 Icon(
-                                    Icons.AutoMirrored.Filled.Send,
-                                    contentDescription = "Send question",
-                                    tint = if (inputText.isNotBlank()) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                    Icons.Filled.Description,
+                                    contentDescription = null,
+                                    tint = ForestSecondary,
+                                    modifier = Modifier.size(18.dp)
                                 )
+                                Text(
+                                    text = LocalizedCopy.extractedDetailsHeader(uiLanguage),
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontFamily = scriptFont,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = ForestSecondary
+                                )
+                            }
+                            HorizontalDivider(
+                                color = Color.White.copy(alpha = 0.12f),
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                            ExtractedFieldRow(LocalizedCopy.insuranceProviderLabel(uiLanguage), extracted.insurer, scriptFont)
+                            ExtractedFieldRow(LocalizedCopy.policyTypeLabel(uiLanguage), "${extracted.schemeCode} • ${extracted.schemeName}", scriptFont)
+                            ExtractedFieldRow(LocalizedCopy.policyNumberLabel(uiLanguage), extracted.policyNumber, scriptFont)
+                            ExtractedFieldRow(LocalizedCopy.memberLabel(uiLanguage), extracted.memberName, scriptFont)
+                            ExtractedFieldRow(LocalizedCopy.nomineeLabel(uiLanguage), extracted.nomineeName, scriptFont)
+                            ExtractedFieldRow(LocalizedCopy.sumInsuredLabel(uiLanguage), extracted.sumInsured, scriptFont)
+                            ExtractedFieldRow(LocalizedCopy.premiumLabel(uiLanguage), extracted.premium, scriptFont)
+                            if (extracted.startDate.isNotBlank() || extracted.endDate.isNotBlank()) {
+                                ExtractedFieldRow(
+                                    LocalizedCopy.validityLabel(uiLanguage),
+                                    "${extracted.startDate} → ${extracted.endDate}".trim(),
+                                    scriptFont
+                                )
+                            }
+                            if (extracted.exclusions.isNotEmpty()) {
+                                Text(
+                                    text = "${LocalizedCopy.exclusionsLabel(uiLanguage)}: ${extracted.exclusions.joinToString("; ")}",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = scriptFont),
+                                    color = UrgentCrimson
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Button(
+                                onClick = { onSaveExtractedPolicy(msg.id, extracted) },
+                                enabled = !msg.policySaved,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ForestSecondary,
+                                    contentColor = Color(0xFF042619),
+                                    disabledContainerColor = ForestSecondary.copy(alpha = 0.40f)
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("chatbot_save_extracted_policy_${msg.id}")
+                            ) {
+                                Icon(
+                                    if (msg.policySaved) Icons.Filled.CheckCircle else Icons.Filled.Save,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (msg.policySaved) {
+                                        LocalizedCopy.savedToProfilePolicyLabel(uiLanguage)
+                                    } else {
+                                        LocalizedCopy.saveToProfilePolicyLabel(uiLanguage)
+                                    },
+                                    fontFamily = scriptFont,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (msg.citations.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = LocalizedCopy.liveSourcesLabel(uiLanguage),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = scriptFont),
+                        color = if (isUser) PeriwinkleAccent else Color(0xFF0F5E44),
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        msg.citations.take(4).forEach { (title, url) ->
+                            Surface(
+                                onClick = { onOpenUrl(url) },
+                                shape = RoundedCornerShape(50),
+                                color = if (isUser) Color.White.copy(alpha = 0.14f) else Color(0xFF1E2433).copy(alpha = 0.10f),
+                                border = BorderStroke(
+                                    0.8.dp,
+                                    if (isUser) Color.White.copy(alpha = 0.28f) else Color(0xFF1E2433).copy(alpha = 0.22f)
+                                )
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Public,
+                                        contentDescription = null,
+                                        tint = if (isUser) IceWhiteText else PlatinumInk,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        text = title.take(28),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isUser) IceWhiteText else PlatinumInk
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FrostedPromptPill(
+    label: String,
+    scriptFont: androidx.compose.ui.text.font.FontFamily,
+    accent: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(
+                if (accent) ForestSecondary.copy(alpha = 0.22f) else Color(0x70343A4C)
+            )
+            .border(
+                width = 1.dp,
+                color = if (accent) ForestSecondary.copy(alpha = 0.65f) else Color(0x40FFFFFF),
+                shape = shape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = scriptFont,
+                fontWeight = if (accent) FontWeight.Bold else FontWeight.Medium
+            ),
+            color = if (accent) Color(0xFFA7F3D0) else IceWhiteText
+        )
     }
 }
 
@@ -575,7 +806,7 @@ private fun ExtractedFieldRow(
         Text(
             text = "$label:",
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = scriptFont),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = CoolSilverText,
             modifier = Modifier.padding(end = 8.dp)
         )
         Text(
@@ -584,7 +815,27 @@ private fun ExtractedFieldRow(
                 fontFamily = scriptFont,
                 fontWeight = FontWeight.SemiBold
             ),
-            color = MaterialTheme.colorScheme.onSurface
+            color = IceWhiteText
         )
+    }
+}
+
+private fun chatbotReadyLine(lang: AppLanguage, isStreaming: Boolean): String = if (isStreaming) {
+    when (lang) {
+        AppLanguage.TE -> "AI సమాధానం సిద్ధం చేస్తోంది..."
+        AppLanguage.HI -> "AI उत्तर तैयार कर रहा है..."
+        AppLanguage.TA -> "AI பதில் தயாராகிறது..."
+        AppLanguage.KN -> "AI ಉತ್ತರ ಸಿದ್ಧಪಡಿಸುತ್ತಿದೆ..."
+        AppLanguage.MR -> "AI उत्तर तयार करत आहे..."
+        AppLanguage.EN -> "Bima Saathi AI • Analyzing & verifying..."
+    }
+} else {
+    when (lang) {
+        AppLanguage.TE -> "AI సేవ సిద్ధంగా ఉంది • మీ ప్రశ్న అడగండి"
+        AppLanguage.HI -> "AI सेवा तैयार है • अपना प्रश्न पूछें"
+        AppLanguage.TA -> "AI சேவை தயாராக உள்ளது • உங்கள் கேள்வியைக் கேளுங்கள்"
+        AppLanguage.KN -> "AI ಸೇವೆ ಸಿದ್ಧವಾಗಿದೆ • ನಿಮ್ಮ ಪ್ರಶ್ನೆ ಕೇಳಿ"
+        AppLanguage.MR -> "AI सेवा तयार आहे • तुमचा प्रश्न विचारा"
+        AppLanguage.EN -> "AI service configured • Ready for your question"
     }
 }

@@ -12,6 +12,7 @@ import com.example.R
 import com.example.data.model.AppLanguage
 import com.example.data.model.ClaimCase
 import com.example.data.model.FamilyRecord
+import com.example.data.model.GeneratedDocumentRecord
 import com.example.data.model.PolicyRecord
 import com.example.data.model.UserProfileRecord
 import com.example.data.repository.BimaSaathiRepository
@@ -130,9 +131,16 @@ object FirestoreCloudSync {
                 userDocRef.collection("cases").document(claimCase.id)
                     .set(caseToFirestoreMap(uid, claimCase), SetOptions.merge()).await()
             }
+            repository.generatedDocuments.value.forEach { docRec ->
+                val safeDocId = docRec.id.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").ifBlank { "doc_${docRec.createdEpochMs}" }.take(120)
+                userDocRef.collection("documents").document(safeDocId)
+                    .set(documentToFirestoreMap(uid, docRec), SetOptions.merge()).await()
+            }
 
             val label = Firebase.auth.currentUser?.email ?: "Firebase Cloud"
-            Result.success("Synced profile, ${repository.families.value.size} families, and ${repository.cases.value.size} cases to Firebase ($label).")
+            Result.success(
+                "Synced profile, ${repository.policies.value.size} policies, ${repository.cases.value.size} cases, and ${repository.generatedDocuments.value.size} documents to Firebase ($label)."
+            )
         } catch (e: Exception) {
             Log.e(TAG, "Firestore sync failed", e)
             Result.failure(e)
@@ -223,6 +231,25 @@ object FirestoreCloudSync {
         "transcript" to c.transcript.take(200),
         "history" to c.history.take(200),
         "language" to AppLanguage.fromCode(c.language).code,
+        "createdAt" to FieldValue.serverTimestamp(),
+        "updatedAt" to FieldValue.serverTimestamp()
+    )
+
+    private fun documentToFirestoreMap(uid: String, d: GeneratedDocumentRecord): Map<String, Any?> = mapOf(
+        "userId" to uid,
+        "caseId" to d.caseId.take(128),
+        "title" to d.title.ifBlank { "Document" }.take(240),
+        "subtitle" to d.subtitle.take(300),
+        "schemeCode" to d.schemeCode.take(20),
+        "filePath" to d.filePath.take(500),
+        "createdDateLabel" to d.createdDateLabel.take(40),
+        "createdEpochMs" to d.createdEpochMs.coerceAtLeast(0L),
+        "helperApproved" to d.helperApproved,
+        "mimeType" to d.mimeType.ifBlank { "application/pdf" }.take(100),
+        "sourceType" to d.sourceType.ifBlank { "CLAIM_PACKET" }.take(60),
+        "sourceEmail" to d.sourceEmail.take(240),
+        "extractedSummary" to d.extractedSummary.take(2000),
+        "policyNumber" to d.policyNumber.take(100),
         "createdAt" to FieldValue.serverTimestamp(),
         "updatedAt" to FieldValue.serverTimestamp()
     )

@@ -1,15 +1,14 @@
 package com.example.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val LightColorScheme = lightColorScheme(
+private val LiquidGlassDarkColorScheme = darkColorScheme(
     primary = RoyalBluePrimary,
     onPrimary = OnRoyalBluePrimary,
     primaryContainer = RoyalBlueContainer,
@@ -22,51 +21,33 @@ private val LightColorScheme = lightColorScheme(
     onTertiary = OnMarigoldTertiary,
     tertiaryContainer = MarigoldContainer,
     onTertiaryContainer = OnMarigoldContainer,
-    background = KhadiBackground,
-    onBackground = CharcoalOnBackground,
+    background = ObsidianBase,
+    onBackground = IceWhiteText,
     surface = CreamSurface,
-    onSurface = CharcoalOnBackground,
+    onSurface = IceWhiteText,
     surfaceVariant = WarmSandSurfaceVariant,
-    onSurfaceVariant = CharcoalOnBackground,
+    onSurfaceVariant = CoolSilverText,
     outline = EarthyOutline,
+    outlineVariant = Color(0xFF363C4E),
     error = UrgentCrimson,
-    errorContainer = UrgentCrimsonContainer
-)
-
-private val DarkColorScheme = darkColorScheme(
-    primary = RoyalBlueDark,
-    onPrimary = OnRoyalBlueDark,
-    primaryContainer = RoyalBlueContainerDark,
-    onPrimaryContainer = OnRoyalBlueContainerDark,
-    secondary = ForestDark,
-    onSecondary = OnForestDark,
-    secondaryContainer = ForestContainerDark,
-    onSecondaryContainer = OnForestContainerDark,
-    tertiary = MarigoldDark,
-    onTertiary = OnMarigoldDark,
-    tertiaryContainer = MarigoldContainerDark,
-    onTertiaryContainer = OnMarigoldContainerDark,
-    background = DuskBackground,
-    onBackground = WarmIvoryOnDark,
-    surface = DuskSurface,
-    onSurface = WarmIvoryOnDark,
-    surfaceVariant = DuskSurfaceVariant,
-    onSurfaceVariant = WarmIvoryOnDark,
-    outline = EarthyOutline
+    onError = Color(0xFF3B0909),
+    errorContainer = UrgentCrimsonContainer,
+    onErrorContainer = Color(0xFFFFDAD6)
 )
 
 val BimaSaathiShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(20.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(22.dp),
     large = RoundedCornerShape(28.dp)
 )
 
 @Composable
 fun BimaSaathiTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    // Cohesive industrial dark Liquid Glass theme across the entire app
+    val colorScheme = LiquidGlassDarkColorScheme
     MaterialTheme(
         colorScheme = colorScheme,
         typography = BimaSaathiTypography,

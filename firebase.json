@@ -1,7 +1,7 @@
 {
   "firestore": [
     {
-      "database": "ai-studio-android-bimasaat-efefb7c4-7420-4b05-9813-882dbebcde8b",
+      "database": "ai-studio-android-bheemasa-3512ca91-a5a2-41b5-95b9-06850b0481c9",
       "rules": "firestore.rules"
     }
   ],
