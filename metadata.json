@@ -1,0 +1,6 @@
+{
+  "name": "Bima Saathi",
+  "description": "Rural insurance policy tracking and AI voice claims support helpline for Prashanti Balamandira Trust.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

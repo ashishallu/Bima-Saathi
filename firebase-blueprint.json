@@ -1,0 +1,247 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user workspace profile for Bima Saathi.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "HELPER", "VERIFIER", "DEMO"] },
+        "preferredLanguage": { "type": "string", "enum": ["EN", "HI", "TE", "TA", "KN", "MR"] },
+        "aadhaarMasked": { "type": "string" },
+        "linkedMobile": { "type": "string" },
+        "insuranceProvider": { "type": "string" },
+        "policyType": { "type": "string" },
+        "policyNumber": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "role", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "FamilyRecord": {
+      "title": "FamilyRecord",
+      "description": "Registered rural family record with nominee and household member info.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "headName": { "type": "string" },
+        "village": { "type": "string" },
+        "district": { "type": "string" },
+        "language": { "type": "string", "enum": ["EN", "HI", "TE", "TA", "KN", "MR"] },
+        "registeredMobile": { "type": "string" },
+        "dob": { "type": "string" },
+        "panMasked": { "type": "string" },
+        "deceasedFlag": { "type": "boolean" },
+        "incapacitatedFlag": { "type": "boolean" },
+        "nomineeName": { "type": "string" },
+        "nomineeMobile": { "type": "string" },
+        "nomineeMinorFlag": { "type": "boolean" },
+        "appointeeName": { "type": "string" },
+        "legalHeirName": { "type": "string" },
+        "members": { "type": "array" },
+        "failedOtpAttempts": { "type": "integer" },
+        "lockedUntilEpochMs": { "type": "integer" },
+        "consentRecorded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "headName", "village", "language", "registeredMobile", "dob", "deceasedFlag", "incapacitatedFlag", "nomineeMinorFlag", "failedOtpAttempts", "lockedUntilEpochMs", "consentRecorded", "createdAt", "updatedAt"]
+    },
+    "PolicyRecord": {
+      "title": "PolicyRecord",
+      "description": "Saved insurance policy or government scheme enrolment record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "familyId": { "type": "string" },
+        "memberName": { "type": "string" },
+        "insurer": { "type": "string" },
+        "schemeCode": { "type": "string" },
+        "schemeName": { "type": "string" },
+        "policyNumber": { "type": "string" },
+        "nomineeName": { "type": "string" },
+        "sumInsured": { "type": "string" },
+        "premium": { "type": "string" },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" },
+        "exclusions": { "type": "array" },
+        "coverageDetails": { "type": "string" },
+        "intimationHours": { "type": "integer" },
+        "humanConfirmed": { "type": "boolean" },
+        "lostPolicyFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "familyId", "memberName", "insurer", "schemeCode", "schemeName", "policyNumber", "startDate", "endDate", "humanConfirmed", "lostPolicyFlag", "createdAt", "updatedAt"]
+    },
+    "ClaimCase": {
+      "title": "ClaimCase",
+      "description": "Insurance claim preparation case with status workflow, documents, deadlines, and transcript.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "caseNumber": { "type": "string" },
+        "familyId": { "type": "string" },
+        "policyId": { "type": "string" },
+        "claimantName": { "type": "string" },
+        "claimantMobile": { "type": "string" },
+        "schemeCode": { "type": "string" },
+        "claimType": { "type": "string" },
+        "status": { "type": "string" },
+        "eventDate": { "type": "string" },
+        "eventTime": { "type": "string" },
+        "eventEpochMs": { "type": "integer" },
+        "eventPlace": { "type": "string" },
+        "incidentDescription": { "type": "string" },
+        "answers": { "type": "object" },
+        "documentStatuses": { "type": "object" },
+        "deadlineEpochMs": { "type": "integer" },
+        "deadlineLabel": { "type": "string" },
+        "assignedHelper": { "type": "string" },
+        "assignedVerifier": { "type": "string" },
+        "submissionChannel": { "type": "string" },
+        "insurerReferenceNumber": { "type": "string" },
+        "rejectionReason": { "type": "string" },
+        "settlementAmount": { "type": "string" },
+        "helperApproved": { "type": "boolean" },
+        "consentToStore": { "type": "boolean" },
+        "consentToShareVerifier": { "type": "boolean" },
+        "consentToSubmit": { "type": "boolean" },
+        "unverifiedIntakeFlag": { "type": "boolean" },
+        "duplicateWarning": { "type": "string" },
+        "transcript": { "type": "array" },
+        "history": { "type": "array" },
+        "language": { "type": "string", "enum": ["EN", "HI", "TE", "TA", "KN", "MR"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "caseNumber", "familyId", "claimantName", "schemeCode", "claimType", "status", "helperApproved", "consentToStore", "unverifiedIntakeFlag", "language", "createdAt", "updatedAt"]
+    },
+    "ChecklistRecord": {
+      "title": "ChecklistRecord",
+      "description": "Structured scheme and claim checklist rule record (VERIFIED or NEEDS_CONFIRMATION).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "schemeCode": { "type": "string" },
+        "schemeName": { "type": "string" },
+        "claimType": { "type": "string" },
+        "category": { "type": "string" },
+        "questions": { "type": "array" },
+        "mandatoryDocs": { "type": "array" },
+        "conditionalDocs": { "type": "array" },
+        "optionalDocs": { "type": "array" },
+        "deadlineRule": { "type": "string" },
+        "deadlineHours": { "type": "integer" },
+        "verifierRole": { "type": "string" },
+        "submissionChannel": { "type": "string" },
+        "sourceName": { "type": "string" },
+        "sourceUrl": { "type": "string" },
+        "lastCheckedDate": { "type": "string" },
+        "verificationStatus": { "type": "string", "enum": ["NEEDS_CONFIRMATION", "VERIFIED"] },
+        "guidanceEn": { "type": "string" },
+        "guidanceHi": { "type": "string" },
+        "guidanceTe": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "schemeCode", "schemeName", "claimType", "category", "verificationStatus", "createdAt", "updatedAt"]
+    },
+    "WorkflowTask": {
+      "title": "WorkflowTask",
+      "description": "Helper verification/review task or field verifier (vet/doctor/surveyor) task.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "taskType": { "type": "string" },
+        "caseId": { "type": "string" },
+        "familyId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "assignedRole": { "type": "string", "enum": ["HELPER", "VERIFIER"] },
+        "assignedTo": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "ACCEPTED", "SCHEDULED", "COMPLETED"] },
+        "visitTime": { "type": "string" },
+        "reportDate": { "type": "string" },
+        "observations": { "type": "string" },
+        "timeOfDeath": { "type": "string" },
+        "reportAttachedName": { "type": "string" },
+        "newMobileRequested": { "type": "string" },
+        "priorityUrgent": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "taskType", "title", "assignedRole", "status", "priorityUrgent", "createdAt", "updatedAt"]
+    },
+    "DemoSmsMessage": {
+      "title": "DemoSmsMessage",
+      "description": "Simulated SMS inbox item for OTPs, renewal alerts, and claim deadline reminders.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "recipientMobile": { "type": "string" },
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "otpCode": { "type": "string" },
+        "expiresAtEpochMs": { "type": "integer" },
+        "simulatedDateLabel": { "type": "string" },
+        "readFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "recipientMobile", "category", "title", "body", "readFlag", "createdAt", "updatedAt"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Immutable audit trail entry for server-enforced actions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string" },
+        "actor": { "type": "string" },
+        "targetId": { "type": "string" },
+        "summary": { "type": "string" },
+        "timestampLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "action", "actor", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user workspace profile."
+    },
+    "/users/{userId}/families/{familyId}": {
+      "schema": { "$ref": "#/entities/FamilyRecord" },
+      "description": "Families managed inside the user workspace."
+    },
+    "/users/{userId}/policies/{policyId}": {
+      "schema": { "$ref": "#/entities/PolicyRecord" },
+      "description": "Saved policies inside the user workspace."
+    },
+    "/users/{userId}/cases/{caseId}": {
+      "schema": { "$ref": "#/entities/ClaimCase" },
+      "description": "Claim cases inside the user workspace."
+    },
+    "/users/{userId}/checklists/{checklistId}": {
+      "schema": { "$ref": "#/entities/ChecklistRecord" },
+      "description": "Structured scheme checklists inside the user workspace."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/WorkflowTask" },
+      "description": "Helper and verifier tasks inside the user workspace."
+    },
+    "/users/{userId}/smsMessages/{smsId}": {
+      "schema": { "$ref": "#/entities/DemoSmsMessage" },
+      "description": "Simulated SMS inbox and reminders inside the user workspace."
+    },
+    "/users/{userId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Audit log records inside the user workspace."
+    }
+  }
+}

@@ -1,0 +1,328 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['EN', 'HI', 'TE', 'TA', 'KN', 'MR'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             data.role in ['ADMIN', 'HELPER', 'VERIFIER', 'DEMO'] &&
+             isValidLanguage(data.preferredLanguage) &&
+             (!('aadhaarMasked' in data) || (data.aadhaarMasked is string && data.aadhaarMasked.size() <= 24)) &&
+             (!('linkedMobile' in data) || (data.linkedMobile is string && data.linkedMobile.size() <= 20)) &&
+             (!('insuranceProvider' in data) || (data.insuranceProvider is string && data.insuranceProvider.size() <= 160)) &&
+             (!('policyType' in data) || (data.policyType is string && data.policyType.size() <= 160)) &&
+             (!('policyNumber' in data) || (data.policyNumber is string && data.policyNumber.size() <= 80)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFamilyRecord(data, userId) {
+      return data.userId == userId &&
+             data.headName is string && data.headName.size() >= 1 && data.headName.size() <= 120 &&
+             data.village is string && data.village.size() >= 1 && data.village.size() <= 120 &&
+             (!('district' in data) || (data.district is string && data.district.size() <= 120)) &&
+             isValidLanguage(data.language) &&
+             data.registeredMobile is string && data.registeredMobile.size() >= 1 && data.registeredMobile.size() <= 20 &&
+             data.dob is string && data.dob.size() <= 20 &&
+             (!('panMasked' in data) || (data.panMasked is string && data.panMasked.size() <= 24)) &&
+             data.deceasedFlag is bool &&
+             data.incapacitatedFlag is bool &&
+             (!('nomineeName' in data) || (data.nomineeName is string && data.nomineeName.size() <= 120)) &&
+             (!('nomineeMobile' in data) || (data.nomineeMobile is string && data.nomineeMobile.size() <= 20)) &&
+             data.nomineeMinorFlag is bool &&
+             (!('appointeeName' in data) || (data.appointeeName is string && data.appointeeName.size() <= 120)) &&
+             (!('legalHeirName' in data) || (data.legalHeirName is string && data.legalHeirName.size() <= 120)) &&
+             (!('members' in data) || (data.members is list && data.members.size() <= 20)) &&
+             data.failedOtpAttempts is int && data.failedOtpAttempts >= 0 && data.failedOtpAttempts <= 10 &&
+             data.lockedUntilEpochMs is int && data.lockedUntilEpochMs >= 0 &&
+             data.consentRecorded is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPolicyRecord(data, userId) {
+      return data.userId == userId &&
+             data.familyId is string && data.familyId.size() >= 1 && data.familyId.size() <= 128 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 120 &&
+             data.insurer is string && data.insurer.size() >= 1 && data.insurer.size() <= 160 &&
+             data.schemeCode is string && data.schemeCode.size() >= 1 && data.schemeCode.size() <= 20 &&
+             data.schemeName is string && data.schemeName.size() >= 1 && data.schemeName.size() <= 200 &&
+             data.policyNumber is string && data.policyNumber.size() >= 1 && data.policyNumber.size() <= 80 &&
+             (!('nomineeName' in data) || (data.nomineeName is string && data.nomineeName.size() <= 120)) &&
+             (!('sumInsured' in data) || (data.sumInsured is string && data.sumInsured.size() <= 80)) &&
+             (!('premium' in data) || (data.premium is string && data.premium.size() <= 80)) &&
+             data.startDate is string && data.startDate.size() <= 20 &&
+             data.endDate is string && data.endDate.size() <= 20 &&
+             (!('exclusions' in data) || (data.exclusions is list && data.exclusions.size() <= 30)) &&
+             (!('coverageDetails' in data) || (data.coverageDetails is string && data.coverageDetails.size() <= 2500)) &&
+             (!('intimationHours' in data) || (data.intimationHours is int && data.intimationHours >= 0 && data.intimationHours <= 10000)) &&
+             data.humanConfirmed is bool &&
+             data.lostPolicyFlag is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCaseStatus(s) {
+      return s in [
+        'INTAKE', 'IDENTITY_PENDING', 'DETAILS_PENDING', 'DOCUMENTS_PENDING',
+        'VERIFIER_PENDING', 'HELPER_REVIEW', 'CHANGES_NEEDED', 'READY_TO_PRINT',
+        'SUBMITTED', 'INSURER_QUERY', 'SETTLED', 'REJECTED', 'WITHDRAWN'
+      ];
+    }
+
+    function isValidClaimCase(data, userId) {
+      return data.userId == userId &&
+             data.caseNumber is string && data.caseNumber.size() >= 3 && data.caseNumber.size() <= 40 &&
+             data.familyId is string && data.familyId.size() >= 1 && data.familyId.size() <= 128 &&
+             (!('policyId' in data) || (data.policyId is string && data.policyId.size() <= 128)) &&
+             data.claimantName is string && data.claimantName.size() >= 1 && data.claimantName.size() <= 120 &&
+             (!('claimantMobile' in data) || (data.claimantMobile is string && data.claimantMobile.size() <= 20)) &&
+             data.schemeCode is string && data.schemeCode.size() >= 1 && data.schemeCode.size() <= 20 &&
+             data.claimType is string && data.claimType.size() >= 1 && data.claimType.size() <= 160 &&
+             isValidCaseStatus(data.status) &&
+             (!('eventDate' in data) || (data.eventDate is string && data.eventDate.size() <= 30)) &&
+             (!('eventTime' in data) || (data.eventTime is string && data.eventTime.size() <= 30)) &&
+             (!('eventEpochMs' in data) || (data.eventEpochMs is int && data.eventEpochMs >= 0)) &&
+             (!('eventPlace' in data) || (data.eventPlace is string && data.eventPlace.size() <= 200)) &&
+             (!('incidentDescription' in data) || (data.incidentDescription is string && data.incidentDescription.size() <= 3000)) &&
+             (!('answers' in data) || data.answers is map) &&
+             (!('documentStatuses' in data) || data.documentStatuses is map) &&
+             (!('deadlineEpochMs' in data) || (data.deadlineEpochMs is int && data.deadlineEpochMs >= 0)) &&
+             (!('deadlineLabel' in data) || (data.deadlineLabel is string && data.deadlineLabel.size() <= 200)) &&
+             (!('assignedHelper' in data) || (data.assignedHelper is string && data.assignedHelper.size() <= 120)) &&
+             (!('assignedVerifier' in data) || (data.assignedVerifier is string && data.assignedVerifier.size() <= 120)) &&
+             (!('submissionChannel' in data) || (data.submissionChannel is string && data.submissionChannel.size() <= 300)) &&
+             (!('insurerReferenceNumber' in data) || (data.insurerReferenceNumber is string && data.insurerReferenceNumber.size() <= 100)) &&
+             (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 1000)) &&
+             (!('settlementAmount' in data) || (data.settlementAmount is string && data.settlementAmount.size() <= 80)) &&
+             data.helperApproved is bool &&
+             data.consentToStore is bool &&
+             (!('consentToShareVerifier' in data) || data.consentToShareVerifier is bool) &&
+             (!('consentToSubmit' in data) || data.consentToSubmit is bool) &&
+             data.unverifiedIntakeFlag is bool &&
+             (!('duplicateWarning' in data) || (data.duplicateWarning is string && data.duplicateWarning.size() <= 400)) &&
+             (!('transcript' in data) || (data.transcript is list && data.transcript.size() <= 200)) &&
+             (!('history' in data) || (data.history is list && data.history.size() <= 200)) &&
+             isValidLanguage(data.language) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChecklistRecord(data, userId) {
+      return data.userId == userId &&
+             data.schemeCode is string && data.schemeCode.size() >= 1 && data.schemeCode.size() <= 20 &&
+             data.schemeName is string && data.schemeName.size() >= 1 && data.schemeName.size() <= 200 &&
+             data.claimType is string && data.claimType.size() >= 1 && data.claimType.size() <= 200 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             (!('questions' in data) || (data.questions is list && data.questions.size() <= 30)) &&
+             (!('mandatoryDocs' in data) || (data.mandatoryDocs is list && data.mandatoryDocs.size() <= 30)) &&
+             (!('conditionalDocs' in data) || (data.conditionalDocs is list && data.conditionalDocs.size() <= 30)) &&
+             (!('optionalDocs' in data) || (data.optionalDocs is list && data.optionalDocs.size() <= 30)) &&
+             (!('deadlineRule' in data) || (data.deadlineRule is string && data.deadlineRule.size() <= 600)) &&
+             (!('deadlineHours' in data) || (data.deadlineHours is int && data.deadlineHours >= -1 && data.deadlineHours <= 10000)) &&
+             (!('verifierRole' in data) || (data.verifierRole is string && data.verifierRole.size() <= 160)) &&
+             (!('submissionChannel' in data) || (data.submissionChannel is string && data.submissionChannel.size() <= 300)) &&
+             (!('sourceName' in data) || (data.sourceName is string && data.sourceName.size() <= 200)) &&
+             (!('sourceUrl' in data) || (data.sourceUrl is string && data.sourceUrl.size() <= 500)) &&
+             (!('lastCheckedDate' in data) || (data.lastCheckedDate is string && data.lastCheckedDate.size() <= 30)) &&
+             data.verificationStatus in ['NEEDS_CONFIRMATION', 'VERIFIED'] &&
+             (!('guidanceEn' in data) || (data.guidanceEn is string && data.guidanceEn.size() <= 3000)) &&
+             (!('guidanceHi' in data) || (data.guidanceHi is string && data.guidanceHi.size() <= 3000)) &&
+             (!('guidanceTe' in data) || (data.guidanceTe is string && data.guidanceTe.size() <= 3000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWorkflowTask(data, userId) {
+      return data.userId == userId &&
+             data.taskType is string && data.taskType.size() >= 1 && data.taskType.size() <= 60 &&
+             (!('caseId' in data) || (data.caseId is string && data.caseId.size() <= 128)) &&
+             (!('familyId' in data) || (data.familyId is string && data.familyId.size() <= 128)) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+             data.assignedRole in ['HELPER', 'VERIFIER'] &&
+             (!('assignedTo' in data) || (data.assignedTo is string && data.assignedTo.size() <= 120)) &&
+             data.status in ['OPEN', 'ACCEPTED', 'SCHEDULED', 'COMPLETED'] &&
+             (!('visitTime' in data) || (data.visitTime is string && data.visitTime.size() <= 80)) &&
+             (!('reportDate' in data) || (data.reportDate is string && data.reportDate.size() <= 40)) &&
+             (!('observations' in data) || (data.observations is string && data.observations.size() <= 2000)) &&
+             (!('timeOfDeath' in data) || (data.timeOfDeath is string && data.timeOfDeath.size() <= 80)) &&
+             (!('reportAttachedName' in data) || (data.reportAttachedName is string && data.reportAttachedName.size() <= 200)) &&
+             (!('newMobileRequested' in data) || (data.newMobileRequested is string && data.newMobileRequested.size() <= 20)) &&
+             data.priorityUrgent is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDemoSms(data, userId) {
+      return data.userId == userId &&
+             data.recipientMobile is string && data.recipientMobile.size() >= 1 && data.recipientMobile.size() <= 20 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 2000 &&
+             (!('otpCode' in data) || (data.otpCode is string && data.otpCode.size() <= 12)) &&
+             (!('expiresAtEpochMs' in data) || (data.expiresAtEpochMs is int && data.expiresAtEpochMs >= 0)) &&
+             (!('simulatedDateLabel' in data) || (data.simulatedDateLabel is string && data.simulatedDateLabel.size() <= 40)) &&
+             data.readFlag is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.userId == userId &&
+             data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+             data.actor is string && data.actor.size() >= 1 && data.actor.size() <= 120 &&
+             (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 128)) &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000 &&
+             (!('timestampLabel' in data) || (data.timestampLabel is string && data.timestampLabel.size() <= 60)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'role', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'role', 'preferredLanguage', 'aadhaarMasked', 'linkedMobile', 'insuranceProvider', 'policyType', 'policyNumber', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role', 'preferredLanguage', 'aadhaarMasked', 'linkedMobile', 'insuranceProvider', 'policyType', 'policyNumber', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /families/{familyId} {
+        allow get: if isOwner(userId) && isValidId(familyId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(familyId) &&
+                         incoming().keys().hasAll(['userId', 'headName', 'village', 'language', 'registeredMobile', 'dob', 'deceasedFlag', 'incapacitatedFlag', 'nomineeMinorFlag', 'failedOtpAttempts', 'lockedUntilEpochMs', 'consentRecorded', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'headName', 'village', 'district', 'language', 'registeredMobile', 'dob', 'panMasked', 'deceasedFlag', 'incapacitatedFlag', 'nomineeName', 'nomineeMobile', 'nomineeMinorFlag', 'appointeeName', 'legalHeirName', 'members', 'failedOtpAttempts', 'lockedUntilEpochMs', 'consentRecorded', 'createdAt', 'updatedAt']) &&
+                         isValidFamilyRecord(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(familyId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidFamilyRecord(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['headName', 'village', 'district', 'language', 'registeredMobile', 'dob', 'panMasked', 'deceasedFlag', 'incapacitatedFlag', 'nomineeName', 'nomineeMobile', 'nomineeMinorFlag', 'appointeeName', 'legalHeirName', 'members', 'failedOtpAttempts', 'lockedUntilEpochMs', 'consentRecorded', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(familyId);
+      }
+
+      match /policies/{policyId} {
+        allow get: if isOwner(userId) && isValidId(policyId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(policyId) &&
+                         incoming().keys().hasAll(['userId', 'familyId', 'memberName', 'insurer', 'schemeCode', 'schemeName', 'policyNumber', 'startDate', 'endDate', 'humanConfirmed', 'lostPolicyFlag', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'familyId', 'memberName', 'insurer', 'schemeCode', 'schemeName', 'policyNumber', 'nomineeName', 'sumInsured', 'premium', 'startDate', 'endDate', 'exclusions', 'coverageDetails', 'intimationHours', 'humanConfirmed', 'lostPolicyFlag', 'createdAt', 'updatedAt']) &&
+                         isValidPolicyRecord(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(policyId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidPolicyRecord(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['familyId', 'memberName', 'insurer', 'schemeCode', 'schemeName', 'policyNumber', 'nomineeName', 'sumInsured', 'premium', 'startDate', 'endDate', 'exclusions', 'coverageDetails', 'intimationHours', 'humanConfirmed', 'lostPolicyFlag', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(policyId);
+      }
+
+      match /cases/{caseId} {
+        allow get: if isOwner(userId) && isValidId(caseId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(caseId) &&
+                         incoming().keys().hasAll(['userId', 'caseNumber', 'familyId', 'claimantName', 'schemeCode', 'claimType', 'status', 'helperApproved', 'consentToStore', 'unverifiedIntakeFlag', 'language', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'caseNumber', 'familyId', 'policyId', 'claimantName', 'claimantMobile', 'schemeCode', 'claimType', 'status', 'eventDate', 'eventTime', 'eventEpochMs', 'eventPlace', 'incidentDescription', 'answers', 'documentStatuses', 'deadlineEpochMs', 'deadlineLabel', 'assignedHelper', 'assignedVerifier', 'submissionChannel', 'insurerReferenceNumber', 'rejectionReason', 'settlementAmount', 'helperApproved', 'consentToStore', 'consentToShareVerifier', 'consentToSubmit', 'unverifiedIntakeFlag', 'duplicateWarning', 'transcript', 'history', 'language', 'createdAt', 'updatedAt']) &&
+                         isValidClaimCase(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(caseId) &&
+                         !(existing().status in ['SETTLED', 'REJECTED', 'WITHDRAWN']) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidClaimCase(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['policyId', 'claimantName', 'claimantMobile', 'schemeCode', 'claimType', 'status', 'eventDate', 'eventTime', 'eventEpochMs', 'eventPlace', 'incidentDescription', 'answers', 'documentStatuses', 'deadlineEpochMs', 'deadlineLabel', 'assignedHelper', 'assignedVerifier', 'submissionChannel', 'insurerReferenceNumber', 'rejectionReason', 'settlementAmount', 'helperApproved', 'consentToStore', 'consentToShareVerifier', 'consentToSubmit', 'unverifiedIntakeFlag', 'duplicateWarning', 'transcript', 'history', 'language', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(caseId);
+      }
+
+      match /checklists/{checklistId} {
+        allow get: if isOwner(userId) && isValidId(checklistId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(checklistId) &&
+                         incoming().keys().hasAll(['userId', 'schemeCode', 'schemeName', 'claimType', 'category', 'verificationStatus', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'schemeCode', 'schemeName', 'claimType', 'category', 'questions', 'mandatoryDocs', 'conditionalDocs', 'optionalDocs', 'deadlineRule', 'deadlineHours', 'verifierRole', 'submissionChannel', 'sourceName', 'sourceUrl', 'lastCheckedDate', 'verificationStatus', 'guidanceEn', 'guidanceHi', 'guidanceTe', 'createdAt', 'updatedAt']) &&
+                         isValidChecklistRecord(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(checklistId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidChecklistRecord(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['schemeCode', 'schemeName', 'claimType', 'category', 'questions', 'mandatoryDocs', 'conditionalDocs', 'optionalDocs', 'deadlineRule', 'deadlineHours', 'verifierRole', 'submissionChannel', 'sourceName', 'sourceUrl', 'lastCheckedDate', 'verificationStatus', 'guidanceEn', 'guidanceHi', 'guidanceTe', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(checklistId);
+      }
+
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(taskId) &&
+                         incoming().keys().hasAll(['userId', 'taskType', 'title', 'assignedRole', 'status', 'priorityUrgent', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'taskType', 'caseId', 'familyId', 'title', 'description', 'assignedRole', 'assignedTo', 'status', 'visitTime', 'reportDate', 'observations', 'timeOfDeath', 'reportAttachedName', 'newMobileRequested', 'priorityUrgent', 'createdAt', 'updatedAt']) &&
+                         isValidWorkflowTask(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(taskId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidWorkflowTask(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedTo', 'visitTime', 'reportDate', 'observations', 'timeOfDeath', 'reportAttachedName', 'newMobileRequested', 'priorityUrgent', 'description', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /smsMessages/{smsId} {
+        allow get: if isOwner(userId) && isValidId(smsId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(smsId) &&
+                         incoming().keys().hasAll(['userId', 'recipientMobile', 'category', 'title', 'body', 'readFlag', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'recipientMobile', 'category', 'title', 'body', 'otpCode', 'expiresAtEpochMs', 'simulatedDateLabel', 'readFlag', 'createdAt', 'updatedAt']) &&
+                         isValidDemoSms(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(smsId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidDemoSms(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['readFlag', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(smsId);
+      }
+
+      match /auditLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'action', 'actor', 'summary', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'action', 'actor', 'targetId', 'summary', 'timestampLabel', 'createdAt']) &&
+                         isValidAuditLog(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+    }
+  }
+}
