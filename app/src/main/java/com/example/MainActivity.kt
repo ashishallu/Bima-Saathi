@@ -252,13 +252,8 @@ private fun BimaSaathiRoot(currentUserId: String = "local_bima_workspace") {
                     ActiveOverlay.PROFILE -> ProfileSheet(
                         uiLanguage = uiLanguage,
                         userProfile = userProfile,
-                        cloudUserEmail = cloudUserEmail,
-                        cloudSyncBusy = cloudSyncBusy,
-                        cloudSyncStatus = cloudSyncStatus,
                         onSelectLanguage = vm::setUiLanguage,
                         onSaveProfile = { updated -> vm.saveUserProfile(updated, context) },
-                        onConnectFirebaseCloud = { activity -> vm.connectAndSyncFirebaseCloud(activity) },
-                        onDisconnectFirebaseCloud = vm::disconnectFirebaseCloud,
                         onDismiss = { activeOverlay = ActiveOverlay.NONE }
                     )
 

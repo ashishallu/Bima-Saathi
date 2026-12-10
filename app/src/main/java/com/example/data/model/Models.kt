@@ -76,14 +76,14 @@ enum class TaskStatus {
 
 @Keep
 data class UserProfileRecord(
-    val fullName: String = "",
-    val village: String = "",
-    val district: String = "",
-    val aadhaarNumber: String = "",
-    val aadhaarLinkedMobile: String = "",
-    val insuranceProvider: String = "",
-    val policyType: String = "",
-    val policyNumber: String = ""
+    val fullName: String = "Anand Rao",
+    val village: String = "Suryapet Palli",
+    val district: String = "Suryapet",
+    val aadhaarNumber: String = "482910345612",
+    val aadhaarLinkedMobile: String = "9848011223",
+    val insuranceProvider: String = "Agriculture Insurance Company of India (PMFBY)",
+    val policyType: String = "PMFBY Crop & Livestock Protection",
+    val policyNumber: String = "PMFBY-TS-2026-88421"
 ) {
     fun maskedAadhaar(): String {
         val digits = aadhaarNumber.filter { it.isDigit() }

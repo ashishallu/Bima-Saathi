@@ -135,8 +135,10 @@ class LiveHelplineTransport(
     var onToolLanguageChanged: ((AppLanguage) -> Unit)? = null
     var onLiveTranscript: ((speaker: String, delta: String) -> Unit)? = null
     var onSearchWebPolicies: (suspend (query: String, language: AppLanguage) -> String)? = null
-    var onRequestPolicyEmail: (suspend (claimCategory: String, incidentSummary: String, details: Map<String, String>) -> String)? = null
-    var onCheckInsurerEmailReply: (suspend () -> String)? = null
+    var onCheckActiveClaims: (suspend () -> String)? = null
+    var onSaveClaimProgress: (suspend (existingCaseNumber: String, isNewCase: Boolean, claimCategory: String, incidentSummary: String, details: Map<String, String>) -> String)? = null
+    var onRequestPolicyEmail: (suspend (existingCaseNumber: String, claimCategory: String, incidentSummary: String, details: Map<String, String>) -> String)? = null
+    var onCheckInsurerEmailReply: (suspend (caseNumberHint: String) -> String)? = null
     var onHandsFreeSpeechCaptured: ((wavBytes: ByteArray) -> Unit)? = null
     var databaseContextProvider: (() -> String)? = null
 
@@ -207,9 +209,30 @@ class LiveHelplineTransport(
                         parameters = mapOf("query" to Schema.string("Caller question about insurance policies, advantages, or process"))
                     ),
                     FunctionDeclaration(
-                        name = "request_policy_documents_via_email",
-                        description = "ONLY after collecting the caller's claim details one question at a time (for health: 1. reason/condition, 2. hospital & city, 3. visit/admission date, 4. estimated bill, 5. payment method; for livestock: animal & cause, ear tag, date/time, vet status), send a policy-document & coverage-balance request email from the caller's Gmail to ashishallu4@gmail.com.",
+                        name = "check_active_claims",
+                        description = "ALWAYS call this FIRST as soon as the caller chooses Option 2 (insurance claim / claim update) to check if the caller has any active or in-progress claim cases on file, along with their Case ID, already-collected details, next unanswered question, or insurer update status.",
+                        parameters = emptyMap()
+                    ),
+                    FunctionDeclaration(
+                        name = "save_claim_progress",
+                        description = "Save or update the caller's claim progress immediately after they answer ANY claim intake question so that a Case ID is created/updated right away and full memory is preserved even if the caller hangs up and calls back later.",
                         parameters = mapOf(
+                            "existingCaseNumber" to Schema.string("Existing Case ID like BS-2026-1234 if continuing an active case; leave blank if starting a brand new case"),
+                            "isNewCase" to Schema.string("Set to 'true' ONLY when explicitly creating a brand new separate case (e.g. caller said NO to existing active claim); otherwise 'false'"),
+                            "claimCategory" to Schema.string("HEALTH_SURGERY, LIVESTOCK_DEATH, CROP, LIFE, or OTHER"),
+                            "incidentSummary" to Schema.string("Reason for hospital visit / medical condition / surgery / animal death / incident collected so far"),
+                            "hospitalOrPlace" to Schema.string("Hospital name & city OR village/place if collected so far"),
+                            "eventDate" to Schema.string("Visit, admission, surgery, or incident date if collected so far"),
+                            "estimatedBill" to Schema.string("Estimated bill or loss amount if collected so far"),
+                            "paymentMethod" to Schema.string("Payment method (cashless, cash, partial, loan) if collected so far"),
+                            "extraDetails" to Schema.string("Any additional notes or answers collected so far")
+                        )
+                    ),
+                    FunctionDeclaration(
+                        name = "request_policy_documents_via_email",
+                        description = "ONLY after collecting the caller's claim details one question at a time (for health: 1. reason/condition, 2. hospital & city, 3. visit/admission date, 4. estimated bill, 5. payment method; for livestock: animal & cause, ear tag, date/time, vet status), send a policy-document & coverage-balance request email to ashishallu4@gmail.com.",
+                        parameters = mapOf(
+                            "existingCaseNumber" to Schema.string("Existing Case ID like BS-2026-1234 if already created via save_claim_progress; leave blank if none yet"),
                             "claimCategory" to Schema.string("HEALTH_SURGERY, LIVESTOCK_DEATH, CROP, LIFE, or OTHER"),
                             "incidentSummary" to Schema.string("Exact reason for hospital visit / medical condition / surgery / buffalo death / incident"),
                             "hospitalOrPlace" to Schema.string("Hospital name and city OR village/place of incident"),
@@ -221,8 +244,10 @@ class LiveHelplineTransport(
                     ),
                     FunctionDeclaration(
                         name = "check_insurer_email_reply",
-                        description = "Check Gmail for any reply and attached insurance documents from ashishallu4@gmail.com, calculate how much claim amount the caller can avail for their condition, complete the claim paperwork PDF, and save it to Recent Documents.",
-                        parameters = emptyMap()
+                        description = "Check Gmail for any reply and attached insurance documents from ashishallu4@gmail.com for an active case, calculate how much claim amount the caller can avail for their condition, complete the claim paperwork PDF, and save it to Recent Documents.",
+                        parameters = mapOf(
+                            "caseNumber" to Schema.string("Optional Case ID like BS-2026-1234 if checking a specific active claim")
+                        )
                     ),
                     FunctionDeclaration(
                         name = "get_checklist",
@@ -274,32 +299,43 @@ class LiveHelplineTransport(
                         "ALWAYS understand BOTH native ${language.displayName} words (even if phonetically transcribed in Latin script) AND basic English words seamlessly, and ALWAYS reply warmly in ${language.displayName}!\n" +
                         "OPTION RECOGNITION (RESPOND IMMEDIATELY):\n" +
                         "- Option 1 (Policies, Benefits & General Questions): '1', 'one', Telugu 'ఒకటి / okati / wokati', Hindi 'एक / ek', Tamil 'ஒன்று / ondru / onnu', Kannada 'ಒಂದು / ondu', Marathi 'एक / ek'. Immediately greet Option 1 in ${language.displayName} and ask what insurance they want (crop, buffalo/livestock, health, life, or accident).\n" +
-                        "- Option 2 (Start Insurance Claim): '2', 'two', Telugu 'రెండు / rendu', Hindi 'दो / do', Tamil 'இரண்டு / irandu / rendu', Kannada 'ಎರಡು / eradu', Marathi 'दोन / don'. Immediately start the claim intake in ${language.displayName} and ask which claim they need to file.\n" +
+                        "- Option 2 (Insurance Claim / Active Claim Update): '2', 'two', Telugu 'రెండు / rendu', Hindi 'दो / do', Tamil 'இரண்டு / irandu / rendu', Kannada 'ಎರಡು / eradu', Marathi 'दोन / don'. IMMEDIATELY call `check_active_claims` BEFORE asking any new claim questions!\n" +
                         "- Do NOT call `set_language` unless the caller explicitly asks to switch to a DIFFERENT language than ${language.displayName}.\n" +
                         "VOICE STYLE: Natural, conversational, swift, clear, concise spoken sentences. Never mention pressing keypad buttons — this is a pure hands-free voice conversation (say 'Say 1' or 'Say 2', never 'Press 1'). NEVER read out a call summary when ending the call.\n\n" +
                         "CONVERSATION MODES:\n" +
                         "1. GENERAL INSURANCE ADVISOR (Option 1 or ANY question about crop, buffalo/livestock, health, life, or accident insurance):\n" +
                         "   - ALWAYS call `search_insurance_web` immediately when the caller asks about ANY insurance policy (like crop insurance, buying a new buffalo, health cover, life cover, or comparing policies). This fetches live real-time data AND displays clear policy cards right on the caller's screen!\n" +
                         "   - Right after receiving the tool result, explain the policies warmly in simple, everyday village-friendly words with ZERO complicated insurance jargon: (a) what policies are available (govt subsidized + company options), (b) how each one benefits them in real life, (c) WHICH ONE IS BEST for them and why, and (d) the easy step-by-step way to apply. Also mention that they can see all the policy cards on their screen right now.\n\n" +
-                        "2. INSURANCE CLAIMING WORKFLOW (Option 2 or when caller wants to file a claim):\n" +
+                        "2. INSURANCE CLAIMING & ACTIVE CASE CONTINUITY WORKFLOW (Option 2 or when caller wants to file/check a claim):\n" +
+                        "   - STEP 0 — MANDATORY ACTIVE CLAIM MEMORY CHECK (CRITICAL):\n" +
+                        "     * As soon as the caller chooses Option 2 or mentions a claim/update, IMMEDIATELY call `check_active_claims`.\n" +
+                        "     * IF ONE OR MORE ACTIVE CLAIMS EXIST: Clearly mention the most recent active claim's Case ID (e.g. BS-2026-XXXX), what it is for, and its current stage, then ask ONLY: 'Are you calling about this active claim [Case ID]?' (in ${language.displayName}). STOP & WAIT for YES or NO.\n" +
+                        "     * IF CALLER SAYS YES (Continue Existing Case):\n" +
+                        "       - NEVER make them re-explain what they already told us! Review every detail already on file for that Case ID.\n" +
+                        "       - If intake details are still incomplete (status INTAKE / DETAILS_PENDING), briefly acknowledge what is already saved and ask ONLY the NEXT single unanswered question! After each answer, call `save_claim_progress` with that `existingCaseNumber` and `isNewCase='false'`.\n" +
+                        "       - If the insurer document request email was already sent (status DOCUMENTS_PENDING), immediately call `check_insurer_email_reply(caseNumber=...)` and give them the live update.\n" +
+                        "       - If the claim packet is already generated (status READY_TO_PRINT), clearly share their verified eligible claim amount, remind them the completed packet is in Recent Documents, and list any remaining original hospital/claimant documents needed.\n" +
+                        "     * IF CALLER SAYS NO (New Separate Case): Treat this as a BRAND NEW case! Do not overwrite the older active case. Start fresh from Step 1 below, and on their first answer call `save_claim_progress` with `isNewCase='true'` so a brand new Case ID is created and announced to them.\n" +
+                        "     * IF NO ACTIVE CLAIMS EXIST: Start fresh from Step 1 below.\n" +
                         "   - IRONCLAD ONE-QUESTION-AT-A-TIME RULE (CRITICAL): NEVER ask 2 or more questions in the same reply! Ask ONLY ONE short, simple question per turn, then STOP and WAIT for the caller to answer before asking the next question. Keep every turn smooth, calm, and easy to follow.\n" +
-                        "   - Use the claimant's saved profile details below (name, policy number, insurer, village, mobile) so you never re-ask details already on file. If the caller already answered a step earlier, skip it and ask only the next unanswered question.\n" +
+                        "   - INCREMENTAL CASE MEMORY SAVING (CRITICAL): Every time the caller answers an intake step, call `save_claim_progress` with the collected details so their Case ID and progress are permanently stored right away—even if the call drops or they hang up mid-conversation!\n" +
+                        "   - Use the claimant's saved profile details below (name, policy number, insurer, village, mobile) so you never re-ask details already on file. If the caller already answered a step in this or a previous call, skip it and ask ONLY the next unanswered question.\n" +
                         "   - HEALTH / HOSPITAL / SURGERY CLAIM (STRICT STEP-BY-STEP, 1 QUESTION PER TURN):\n" +
-                        "     * Step 1: Ask ONLY the reason for the hospital visit or the medical condition/surgery. (STOP & WAIT)\n" +
-                        "     * Step 2: Briefly acknowledge, then ask ONLY which hospital and city it is. (STOP & WAIT)\n" +
-                        "     * Step 3: Briefly acknowledge, then ask ONLY when the visit, admission, or surgery happened. (STOP & WAIT)\n" +
-                        "     * Step 4: Briefly acknowledge, then ask ONLY the estimated or total hospital bill amount. (STOP & WAIT)\n" +
+                        "     * Step 1: Ask ONLY the reason for the hospital visit or the medical condition/surgery. (STOP & WAIT -> call `save_claim_progress`)\n" +
+                        "     * Step 2: Briefly acknowledge, then ask ONLY which hospital and city it is. (STOP & WAIT -> call `save_claim_progress`)\n" +
+                        "     * Step 3: Briefly acknowledge, then ask ONLY when the visit, admission, or surgery happened. (STOP & WAIT -> call `save_claim_progress`)\n" +
+                        "     * Step 4: Briefly acknowledge, then ask ONLY the estimated or total hospital bill amount. (STOP & WAIT -> call `save_claim_progress`)\n" +
                         "     * Step 5: Briefly acknowledge, then ask ONLY how they paid or plan to pay (cashless, out of pocket, or partial). (STOP & WAIT)\n" +
                         "   - LIVESTOCK / BUFFALO DEATH CLAIM (STRICT STEP-BY-STEP, 1 QUESTION PER TURN):\n" +
-                        "     * Step 1: Ask ONLY which animal and what caused the death. (STOP & WAIT)\n" +
-                        "     * Step 2: Ask ONLY the ear tag / RFID number. (STOP & WAIT)\n" +
-                        "     * Step 3: Ask ONLY the date and time of death. (STOP & WAIT)\n" +
+                        "     * Step 1: Ask ONLY which animal and what caused the death. (STOP & WAIT -> call `save_claim_progress`)\n" +
+                        "     * Step 2: Ask ONLY the ear tag / RFID number. (STOP & WAIT -> call `save_claim_progress`)\n" +
+                        "     * Step 3: Ask ONLY the date and time of death. (STOP & WAIT -> call `save_claim_progress`)\n" +
                         "     * Step 4: Ask ONLY whether a veterinary doctor or post-mortem has been arranged. (STOP & WAIT)\n" +
                         "   - CROP / LIFE / ACCIDENT CLAIM (STRICT 1 QUESTION PER TURN): Step 1 what happened -> Step 2 when it happened -> Step 3 location and estimated loss.\n" +
-                        "   - ONCE ALL STEPS ARE COLLECTED: Immediately call `request_policy_documents_via_email` with every collected field (claimCategory, incidentSummary, hospitalOrPlace, eventDate, estimatedBill, paymentMethod, extraDetails). This automatically sends the email from our authorized NGO desk (alluashish04@gmail.com) to ashishallu4@gmail.com requesting all relevant insurance documents for their reported condition, and watches automatically for the reply.\n" +
+                        "   - ONCE ALL STEPS ARE COLLECTED: Immediately call `request_policy_documents_via_email` passing `existingCaseNumber` (if already created via `save_claim_progress`) plus every collected field (claimCategory, incidentSummary, hospitalOrPlace, eventDate, estimatedBill, paymentMethod, extraDetails). This sends the email from our authorized NGO desk (alluashish04@gmail.com) to ashishallu4@gmail.com requesting all relevant insurance documents for their reported condition, and watches automatically for the reply.\n" +
                         "   - CHECKING REPLIES & PAPERWORK: Whenever the caller asks to check the reply or says the insurer replied, call `check_insurer_email_reply` immediately. Explain warmly in ${language.displayName} how much claim amount they can avail for their condition (Total Coverage, Used, Remaining, Eligible Claim Amount), and confirm that the completed claim paperwork has been saved in Recent Documents in the app!\n\n" +
                         "SAFETY: If anyone is actively bleeding, unconscious, or in immediate medical danger, tell them to call 112 or 108 first. Never ask for bank PIN, card CVV, or bank OTP.\n\n" +
-                        "LOADED DATABASE & USER PROFILE CONTEXT:\n$dbContext\n\n" +
+                        "LOADED DATABASE, USER PROFILE & ACTIVE CLAIMS MEMORY:\n$dbContext\n\n" +
                         "Opening greeting to speak when the call starts: \"$initialGreeting\""
                 )
             } else {
@@ -517,6 +553,29 @@ class LiveHelplineTransport(
         } else {
             speakReply(messageInLanguage, language)
         }
+    }
+
+    @OptIn(PublicPreviewAPI::class)
+    fun sendDirectLiveUserTurn(userInput: String, language: AppLanguage): Boolean {
+        val session = liveSession ?: return false
+        if (_transportMode.value != TransportMode.LIVE_VOICE_AUDIO) return false
+        scope.launch {
+            try {
+                _isSpeaking.value = true
+                session.send(
+                    "The caller typed/sent this message during the active voice call: \"$userInput\". " +
+                        "RESPOND ONLY IN ${language.displayName} (${language.nativeName}). " +
+                        "Follow all Option 1 / Option 2 / Active Claim Memory / one-question-at-a-time rules and call the appropriate tools immediately."
+                )
+                scheduleSpeakingFlagReset(6_000L)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _isSpeaking.value = false
+                Log.w(TAG, "Direct Live user turn send failed: ${e.message}")
+            }
+        }
+        return true
     }
 
     @OptIn(PublicPreviewAPI::class)
@@ -1009,7 +1068,7 @@ class LiveHelplineTransport(
                 session.send(
                     "The caller just spoke to you in ${activeLang.displayName} (possibly mixing basic English words): \"$utterance\". " +
                         "Understand what they meant (remember: '1'/'one'/'ఒకటి'/'okati'/'wokati'/'एक'/'ஒன்று'/'ಒಂದು' means Option 1 Policy Questions; " +
-                        "'2'/'two'/'రెండు'/'rendu'/'दो'/'இரண்டு'/'ಎರಡು'/'दोन' means Option 2 Insurance Claim). " +
+                        "'2'/'two'/'రెండు'/'rendu'/'दो'/'இரண்டு'/'ಎರಡು'/'दोन' means Option 2 Insurance Claim — if Option 2, call `check_active_claims` FIRST to check if they have an active claim to resume!). " +
                         "Respond aloud IMMEDIATELY and warmly strictly in ${activeLang.displayName} (${activeLang.nativeName})! " +
                         "If they asked about any insurance policy (like crop, buffalo/livestock, health, or life), call `search_insurance_web` first so the policy cards appear on screen."
                 )
@@ -1060,7 +1119,48 @@ class LiveHelplineTransport(
                             com.example.data.model.RuralPolicyCatalog.formatForVoiceAgent(fallback, currentLang)
                         }
                     }
+                    "check_active_claims" -> {
+                        val handler = onCheckActiveClaims
+                        if (handler != null) {
+                            try {
+                                withTimeout(6_000L) { handler.invoke() }
+                            } catch (e: Exception) {
+                                "NO_ACTIVE_CLAIMS: Could not load active claims (${e.localizedMessage.orEmpty()}). Start a new claim intake."
+                            }
+                        } else {
+                            "NO_ACTIVE_CLAIMS: Start a new claim intake asking one question at a time."
+                        }
+                    }
+                    "save_claim_progress" -> {
+                        val existingCaseNo = call.args["existingCaseNumber"]?.jsonPrimitive?.content ?: ""
+                        val isNewCase = call.args["isNewCase"]?.jsonPrimitive?.content?.equals("true", ignoreCase = true) == true
+                        val category = call.args["claimCategory"]?.jsonPrimitive?.content ?: "OTHER"
+                        val summary = call.args["incidentSummary"]?.jsonPrimitive?.content ?: ""
+                        val place = call.args["hospitalOrPlace"]?.jsonPrimitive?.content ?: ""
+                        val eventDate = call.args["eventDate"]?.jsonPrimitive?.content ?: ""
+                        val estimatedBill = call.args["estimatedBill"]?.jsonPrimitive?.content ?: ""
+                        val paymentMethod = call.args["paymentMethod"]?.jsonPrimitive?.content ?: ""
+                        val extra = call.args["extraDetails"]?.jsonPrimitive?.content ?: ""
+                        val details = buildMap {
+                            if (place.isNotBlank()) put("Hospital / Place", place)
+                            if (eventDate.isNotBlank()) put("Event / Visit Date", eventDate)
+                            if (estimatedBill.isNotBlank()) put("Estimated Bill / Loss", estimatedBill)
+                            if (paymentMethod.isNotBlank()) put("Payment Method", paymentMethod)
+                            if (extra.isNotBlank()) put("Additional Details", extra)
+                        }
+                        val handler = onSaveClaimProgress
+                        if (handler != null) {
+                            try {
+                                withTimeout(6_000L) { handler.invoke(existingCaseNo, isNewCase, category, summary, details) }
+                            } catch (e: Exception) {
+                                "Saved local intake progress. Continue asking only the next unanswered question."
+                            }
+                        } else {
+                            "Saved local intake progress. Continue asking only the next unanswered question."
+                        }
+                    }
                     "request_policy_documents_via_email" -> {
+                        val existingCaseNo = call.args["existingCaseNumber"]?.jsonPrimitive?.content ?: ""
                         val category = call.args["claimCategory"]?.jsonPrimitive?.content ?: "OTHER"
                         val summary = call.args["incidentSummary"]?.jsonPrimitive?.content ?: ""
                         val place = call.args["hospitalOrPlace"]?.jsonPrimitive?.content ?: ""
@@ -1078,7 +1178,7 @@ class LiveHelplineTransport(
                         val handler = onRequestPolicyEmail
                         if (handler != null) {
                             try {
-                                withTimeout(12_000L) { handler.invoke(category, summary, details) }
+                                withTimeout(12_000L) { handler.invoke(existingCaseNo, category, summary, details) }
                             } catch (e: Exception) {
                                 "Email workflow prepared for ashishallu4@gmail.com. ${e.localizedMessage.orEmpty()}"
                             }
@@ -1087,10 +1187,11 @@ class LiveHelplineTransport(
                         }
                     }
                     "check_insurer_email_reply" -> {
+                        val caseNoHint = call.args["caseNumber"]?.jsonPrimitive?.content ?: ""
                         val handler = onCheckInsurerEmailReply
                         if (handler != null) {
                             try {
-                                withTimeout(22_000L) { handler.invoke() }
+                                withTimeout(22_000L) { handler.invoke(caseNoHint) }
                             } catch (e: Exception) {
                                 "Could not check reply right now: ${e.localizedMessage.orEmpty()}"
                             }
@@ -1120,10 +1221,14 @@ class LiveHelplineTransport(
             "STRICT LANGUAGE LOCK: Speak this result immediately 100% in ${currentLang.displayName} (${currentLang.nativeName}) with zero complicated terms and zero English sentences."
         }
         val strictInstruction = when (call.name) {
+            "check_active_claims" ->
+                "$langLockPrefix If an active claim exists in the result, tell the caller its Case ID and brief summary, and ask ONLY if they are calling about this active claim (do NOT ask intake questions yet). Wait for YES or NO. If YES, resume smoothly without re-asking answered details. If NO, start a brand new claim from Step 1. If NO_ACTIVE_CLAIMS, start a new claim from Step 1 asking only one short question."
+            "save_claim_progress" ->
+                "$langLockPrefix Briefly acknowledge what the caller just shared (mentioning their Case ID if newly created), and ask ONLY the single next unanswered question from the result — never ask two questions at once."
             "search_insurance_web" ->
                 "$langLockPrefix Tell the caller the policy cards are now shown on their screen, explain each option's benefit, and say which option is best for them."
             "request_policy_documents_via_email" ->
-                "$langLockPrefix Clearly inform the caller about the Gmail request to ashishallu4@gmail.com (if Gmail sign-in approval is needed, politely ask them to approve the Gmail prompt on screen; once sent, reassure them that you are automatically watching for the insurer's reply and will calculate their eligible claim amount and save the completed paperwork in Recent Documents)."
+                "$langLockPrefix Clearly inform the caller about the Gmail request to ashishallu4@gmail.com (including their Case ID). Once sent, reassure them that you are automatically watching for the insurer's reply and will calculate their eligible claim amount and save the completed paperwork in Recent Documents."
             "check_insurer_email_reply" ->
                 "$langLockPrefix Clearly tell the caller the exact coverage amounts and how much claim they can avail for their condition, and confirm that the completed claim paperwork is now saved in Recent Documents in the app."
             else -> langLockPrefix

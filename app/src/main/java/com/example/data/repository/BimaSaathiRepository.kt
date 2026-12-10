@@ -650,16 +650,17 @@ class BimaSaathiRepository private constructor(
         }
     }
 
-    private fun isLegacyDummyProfile(p: UserProfileRecord): Boolean {
-        return p.fullName.equals("Anand Rao", ignoreCase = true) &&
-            p.village.equals("Suryapet Palli", ignoreCase = true) &&
-            p.aadhaarNumber == "482910345612" &&
-            p.policyNumber.equals("PMFBY-TS-2026-88421", ignoreCase = true)
+    private fun isBlankProfile(p: UserProfileRecord): Boolean {
+        return p.fullName.isBlank() &&
+            p.village.isBlank() &&
+            p.aadhaarNumber.isBlank() &&
+            p.policyNumber.isBlank()
     }
 
     /**
-     * Restores real workspace data while stripping any legacy dummy seed items from earlier versions.
-     * Returns true if legacy dummy data was removed and the cleaned snapshot should be re-persisted.
+     * Restores workspace data while preserving the user account profile and stripping legacy dummy
+     * documents/cases/tasks/SMS from earlier versions.
+     * Returns true if legacy dummy data was removed or an empty profile was restored.
      */
     private fun restoreWorkspaceFromJson(raw: String): Boolean {
         val root = JSONObject(raw)
@@ -667,8 +668,8 @@ class BimaSaathiRepository private constructor(
         val rawProfile = root.optJSONObject("userProfile")?.let(::jsonToProfile)
         var cleanedDummy = false
         val restoredProfile = when {
-            rawProfile == null -> null
-            isLegacyDummyProfile(rawProfile) -> {
+            rawProfile == null -> UserProfileRecord()
+            isBlankProfile(rawProfile) -> {
                 cleanedDummy = true
                 UserProfileRecord()
             }

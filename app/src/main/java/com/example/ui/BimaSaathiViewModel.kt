@@ -187,6 +187,8 @@ class BimaSaathiViewModel(
     private var timerJob: Job? = null
     private var countdownJob: Job? = null
     private var emailPollingJob: Job? = null
+    private var currentCallCaseId: String? = null
+    private var currentCallOption2Active: Boolean = false
 
     init {
         liveTransport.databaseContextProvider = { buildDatabaseContextSummary() }
@@ -201,17 +203,29 @@ class BimaSaathiViewModel(
                     ?.removePrefix("Caller:")
                     ?.trim()
                     .orEmpty()
+                if (looksLikeOption2OrClaimSpeech(latestCallerLine)) {
+                    currentCallOption2Active = true
+                }
                 maybeTriggerLivePolicyShowcase(latestCallerLine, helplineEngine.state.value.language)
             }
         }
         liveTransport.onSearchWebPolicies = { query, lang ->
             fetchAndDisplayLivePolicies(query, lang)
         }
-        liveTransport.onRequestPolicyEmail = { category, summary, details ->
-            requestPolicyDocumentsViaEmail(category, summary, details)
+        liveTransport.onCheckActiveClaims = {
+            currentCallOption2Active = true
+            checkActiveClaimsForVoiceTool()
         }
-        liveTransport.onCheckInsurerEmailReply = {
-            checkInsurerEmailReplyFromTool()
+        liveTransport.onSaveClaimProgress = { existingCaseNo, isNewCase, category, summary, details ->
+            currentCallOption2Active = true
+            saveClaimProgressFromVoiceTool(existingCaseNo, isNewCase, category, summary, details)
+        }
+        liveTransport.onRequestPolicyEmail = { existingCaseNo, category, summary, details ->
+            currentCallOption2Active = true
+            requestPolicyDocumentsViaEmail(existingCaseNo, category, summary, details)
+        }
+        liveTransport.onCheckInsurerEmailReply = { caseNoHint ->
+            checkInsurerEmailReplyFromTool(caseNoHint)
         }
         liveTransport.onHandsFreeSpeechCaptured = { wavBytes ->
             viewModelScope.launch {
@@ -265,8 +279,9 @@ class BimaSaathiViewModel(
         val savedPols = policies.value.take(6).joinToString("\n") { p ->
             "- Policy ${p.policyNumber} | ${p.schemeName} (${p.insurer}) | Member: ${p.memberName} | Sum Insured: ${p.sumInsured} | Valid: ${p.startDate} to ${p.endDate} | Coverage: ${p.coverageDetails}"
         }
-        val activeCases = cases.value.take(5).joinToString("\n") { c ->
-            "- Case ${c.caseNumber} (${c.claimType}) | Status: ${c.status} | Claimant: ${c.claimantName} | Place: ${c.eventPlace} | Deadline: ${c.deadlineLabel}"
+        val activeCaseList = cases.value.filter { CaseStatus.fromName(it.status).isActive() }
+        val activeCasesSummary = activeCaseList.take(5).joinToString("\n\n") { c ->
+            formatCaseMemoryBlock(c)
         }
         val chkSummary = checklists.value.take(11).joinToString("\n") { chk ->
             "- ${chk.schemeCode}: ${chk.schemeName} (${chk.claimType}) | Deadline: ${chk.deadlineRule} | Docs: ${chk.mandatoryDocs.joinToString(", ")}"
@@ -278,13 +293,203 @@ class BimaSaathiViewModel(
             if (savedPols.isNotBlank()) {
                 appendLine("\nSAVED POLICIES:\n$savedPols")
             }
-            if (activeCases.isNotBlank()) {
-                appendLine("\nACTIVE CASES:\n$activeCases")
+            if (activeCasesSummary.isNotBlank()) {
+                appendLine("\nACTIVE CLAIM CASES ON FILE (${activeCaseList.size} active — MUST ASK CALLER ON OPTION 2 IF CALLING ABOUT THIS CASE BEFORE STARTING A NEW ONE):\n$activeCasesSummary")
+            } else {
+                appendLine("\nACTIVE CLAIM CASES ON FILE: None.")
             }
             if (chkSummary.isNotBlank()) {
                 appendLine("\nVERIFIED SCHEME CHECKLISTS:\n$chkSummary")
             }
         }
+    }
+
+    private fun nextMissingIntakeStepForCase(c: ClaimCase): String {
+        val status = CaseStatus.fromName(c.status)
+        if (status != CaseStatus.INTAKE && status != CaseStatus.DETAILS_PENDING) {
+            return when (status) {
+                CaseStatus.DOCUMENTS_PENDING -> "All intake details already collected & email sent to insurer. Call `check_insurer_email_reply(caseNumber='${c.caseNumber}')` to check for an update."
+                CaseStatus.READY_TO_PRINT -> "Claim paperwork is already prepared and saved in Recent Documents. Share verified eligible amount and remaining required hospital/original documents."
+                else -> "Case is currently in status ${status.label}. Provide a clear status update."
+            }
+        }
+        val isLivestock = c.schemeCode == "E" || c.claimType.contains("LIVESTOCK", ignoreCase = true)
+        val hasIncident = c.incidentDescription.isNotBlank() && !c.incidentDescription.startsWith("Voice claim conversation", ignoreCase = true)
+        val hasPlace = c.eventPlace.isNotBlank() || !c.answers["Hospital / Place"].isNullOrBlank()
+        val hasDate = !c.answers["Event / Visit Date"].isNullOrBlank() || !c.answers["Event / Surgery Date"].isNullOrBlank()
+        val hasBill = !c.answers["Estimated Bill / Loss"].isNullOrBlank()
+        val hasPayment = !c.answers["Payment Method"].isNullOrBlank()
+        return if (isLivestock) {
+            when {
+                !hasIncident -> "Step 1: Ask ONLY which animal and what caused the death."
+                c.answers["Additional Details"].isNullOrBlank() -> "Step 2: Ask ONLY the ear tag / RFID number."
+                !hasDate -> "Step 3: Ask ONLY the date and time of death."
+                else -> "Step 4: Ask ONLY whether a veterinary doctor or post-mortem has been arranged, then call `request_policy_documents_via_email`."
+            }
+        } else {
+            when {
+                !hasIncident -> "Step 1: Ask ONLY the reason for the hospital visit or the medical condition/surgery."
+                !hasPlace -> "Step 2: Ask ONLY which hospital and city it is."
+                !hasDate -> "Step 3: Ask ONLY when the hospital visit, admission, or surgery happened."
+                !hasBill -> "Step 4: Ask ONLY the estimated or total hospital bill amount."
+                !hasPayment -> "Step 5: Ask ONLY how they paid or plan to pay (cashless, cash, or partial)."
+                else -> "All 5 details are already collected! Immediately call `request_policy_documents_via_email(existingCaseNumber='${c.caseNumber}', ...)`."
+            }
+        }
+    }
+
+    private fun formatCaseMemoryBlock(c: ClaimCase): String = buildString {
+        appendLine("Case ID: ${c.caseNumber} | Status: ${c.status} | Type: ${c.claimType}")
+        if (c.incidentDescription.isNotBlank()) appendLine("  Reason / Incident: ${c.incidentDescription}")
+        if (c.eventPlace.isNotBlank()) appendLine("  Hospital / Place: ${c.eventPlace}")
+        if (c.eventDate.isNotBlank()) appendLine("  Event Date: ${c.eventDate}")
+        val collectedKeys = listOf(
+            "Hospital / Place",
+            "Event / Visit Date",
+            "Estimated Bill / Loss",
+            "Payment Method",
+            "Additional Details",
+            "Total Coverage",
+            "Used Coverage",
+            "Remaining Available Coverage",
+            "Eligible Claim Amount (You Can Avail)",
+            "Procedure / Claim Eligibility",
+            "Last Call Conversation"
+        )
+        collectedKeys.forEach { k ->
+            val v = c.answers[k]
+            if (!v.isNullOrBlank()) {
+                appendLine("  $k: $v")
+            }
+        }
+        val missingDocs = c.documentStatuses.filterValues { it == "MISSING" }.keys
+        val verifiedDocs = c.documentStatuses.filterValues { it == "VERIFIED" || it == "RECEIVED" }.keys
+        if (verifiedDocs.isNotEmpty()) appendLine("  Received/Verified Docs: ${verifiedDocs.joinToString(", ")}")
+        if (missingDocs.isNotEmpty()) appendLine("  Still Required Docs: ${missingDocs.joinToString(", ")}")
+        appendLine("  NEXT ACTION IF CALLER CONTINUES THIS CASE: ${nextMissingIntakeStepForCase(c)}")
+    }.trimEnd()
+
+    private fun looksLikeOption2OrClaimSpeech(text: String): Boolean {
+        val lower = text.lowercase().trim()
+        if (lower.isBlank()) return false
+        return lower == "2" ||
+            lower == "two" ||
+            "రెండు" in text || "rendu" in lower ||
+            "दो" in text ||
+            "இரண்டு" in text ||
+            "ಎರಡು" in text ||
+            "दोन" in text ||
+            "claim" in lower || "क्लेम" in text || "క్లెయిమ్" in text || "కోரிக்கை" in text || "ಕ್ಲೈಮ್" in text ||
+            "surgery" in lower || "hospital" in lower || "buffalo died" in lower || "crop loss" in lower
+    }
+
+    private fun checkActiveClaimsForVoiceTool(): String {
+        val active = cases.value.filter { CaseStatus.fromName(it.status).isActive() }
+        if (active.isEmpty()) {
+            return "NO_ACTIVE_CLAIMS: The caller has no active or in-progress claims on file. Start a brand new claim intake asking ONLY Step 1 (one short question)."
+        }
+        val latest = active.first()
+        currentCallCaseId = latest.id
+        return buildString {
+            appendLine("ACTIVE_CLAIMS_FOUND (${active.size}):")
+            active.take(3).forEachIndexed { idx, c ->
+                appendLine("--- Active Claim #${idx + 1} ---")
+                appendLine(formatCaseMemoryBlock(c))
+            }
+            appendLine()
+            appendLine("MANDATORY NEXT STEP: Mention Case ID ${latest.caseNumber} and its brief reason/status, and ask ONLY if the caller is calling about this active claim. Wait for YES or NO. If YES, continue seamlessly using the saved details above without re-asking anything already answered. If NO, treat as a brand new separate case (pass isNewCase='true' on save_claim_progress) and start from Step 1.")
+        }
+    }
+
+    private suspend fun saveClaimProgressFromVoiceTool(
+        existingCaseNumber: String,
+        isNewCase: Boolean,
+        claimCategory: String,
+        incidentSummary: String,
+        collectedDetails: Map<String, String>
+    ): String {
+        val profile = userProfile.value
+        val activeLang = helplineEngine.state.value.language
+        val schemeCode = when {
+            claimCategory.contains("HEALTH", ignoreCase = true) || claimCategory.contains("SURGERY", ignoreCase = true) -> "G"
+            claimCategory.contains("LIVESTOCK", ignoreCase = true) || claimCategory.contains("BUFFALO", ignoreCase = true) -> "E"
+            claimCategory.contains("CROP", ignoreCase = true) -> "C"
+            claimCategory.contains("LIFE", ignoreCase = true) -> "A"
+            else -> "K"
+        }
+
+        val matchedExisting = if (isNewCase) {
+            null
+        } else {
+            cases.value.firstOrNull {
+                existingCaseNumber.isNotBlank() && it.caseNumber.equals(existingCaseNumber.trim(), ignoreCase = true)
+            } ?: currentCallCaseId?.let { id -> cases.value.firstOrNull { it.id == id } }
+        }
+
+        val savedCase = if (matchedExisting != null) {
+            val mergedAnswers = matchedExisting.answers.toMutableMap().apply {
+                collectedDetails.forEach { (k, v) ->
+                    if (v.isNotBlank()) put(k, v.trim())
+                }
+            }
+            val updated = matchedExisting.copy(
+                schemeCode = if (matchedExisting.schemeCode == "K" && schemeCode != "K") schemeCode else matchedExisting.schemeCode,
+                claimType = if (matchedExisting.claimType.isBlank() || matchedExisting.claimType.startsWith("OTHER")) {
+                    if (profile.policyType.isNotBlank()) "$claimCategory — ${profile.policyType}" else claimCategory
+                } else matchedExisting.claimType,
+                incidentDescription = incidentSummary.trim().ifBlank { matchedExisting.incidentDescription },
+                eventPlace = collectedDetails["Hospital / Place"]?.trim()?.takeIf { it.isNotBlank() } ?: matchedExisting.eventPlace,
+                eventDate = collectedDetails["Event / Visit Date"]?.trim()?.takeIf { it.isNotBlank() } ?: matchedExisting.eventDate,
+                answers = mergedAnswers,
+                language = activeLang.code,
+                history = (matchedExisting.history + "Voice helpline updated claim progress (${collectedDetails.keys.joinToString(", ").ifBlank { "incident" }})").takeLast(20)
+            )
+            repository.upsertCase(updated)
+            updated
+        } else {
+            val famId = families.value.firstOrNull()?.id ?: "fam_self"
+            val polId = policies.value.firstOrNull()?.id ?: "pol_self"
+            val caseNumber = "BS-2026-${(1000 + (System.currentTimeMillis() % 8999))}"
+            val caseId = "case_${UUID.randomUUID().toString().take(8)}"
+            val cleanClaimType = if (profile.policyType.isNotBlank()) "$claimCategory — ${profile.policyType}" else claimCategory
+            val extraProfileAnswers = buildMap {
+                if (profile.policyNumber.isNotBlank()) put("Policy Number", profile.policyNumber)
+                if (profile.insuranceProvider.isNotBlank()) put("Insurance Provider", profile.insuranceProvider)
+            }
+            val created = ClaimCase(
+                id = caseId,
+                userId = currentUserId,
+                caseNumber = caseNumber,
+                familyId = famId,
+                policyId = polId,
+                claimantName = profile.fullName.trim(),
+                claimantMobile = profile.aadhaarLinkedMobile.trim(),
+                schemeCode = schemeCode,
+                claimType = cleanClaimType,
+                status = CaseStatus.DETAILS_PENDING.name,
+                eventDate = collectedDetails["Event / Visit Date"]?.trim().orEmpty(),
+                eventPlace = collectedDetails["Hospital / Place"]?.trim().orEmpty(),
+                incidentDescription = incidentSummary.trim(),
+                answers = collectedDetails + extraProfileAnswers,
+                documentStatuses = emptyMap(),
+                submissionChannel = "Email: ${GmailClaimService.DEMO_INSURER_EMAIL}",
+                consentToStore = true,
+                language = activeLang.code,
+                history = listOf("Voice helpline opened active claim case $caseNumber and saved initial details")
+            )
+            repository.upsertCase(created)
+            created
+        }
+
+        currentCallCaseId = savedCase.id
+        appContextRef?.let { ctx ->
+            viewModelScope.launch { FirestoreCloudSync.syncIfSignedIn(ctx, repository, uiLanguage.value) }
+        }
+
+        val nextStep = nextMissingIntakeStepForCase(savedCase)
+        return "PROGRESS_SAVED for Case ID ${savedCase.caseNumber} (Status: ${savedCase.status}). " +
+            "Saved so far: ${formatCaseMemoryBlock(savedCase)}\n" +
+            "NEXT SINGLE QUESTION TO ASK NOW: $nextStep"
     }
 
     fun selectInitialLanguageAndContinue(lang: AppLanguage) {
@@ -617,6 +822,8 @@ class BimaSaathiViewModel(
         autoShowcaseJob?.cancel()
         _livePolicyShowcase.value = null
         lastAutoShowcaseTopic = ""
+        currentCallCaseId = null
+        currentCallOption2Active = false
         val lang = uiLanguage.value
         val greeting = helplineEngine.startCall(
             callingFromAnotherPhone = _callingFromAnotherPhone.value,
@@ -682,6 +889,17 @@ class BimaSaathiViewModel(
             val slower = helplineEngine.state.value.isSlowSpeech
             val trimmed = input.trim()
             if (trimmed.isBlank()) return@launch
+            if (looksLikeOption2OrClaimSpeech(trimmed)) {
+                currentCallOption2Active = true
+            }
+
+            if (!isKeypad && liveTransport.transportMode.value == TransportMode.LIVE_VOICE_AUDIO) {
+                helplineEngine.appendLiveTranscript("Caller", trimmed)
+                maybeTriggerLivePolicyShowcase(trimmed, activeLang)
+                if (liveTransport.sendDirectLiveUserTurn(trimmed, activeLang)) {
+                    return@launch
+                }
+            }
 
             val routeToVoiceAi = !isKeypad && helplineEngine.shouldRouteToGeminiVoiceAnswer(trimmed)
             if (routeToVoiceAi) {
@@ -760,6 +978,7 @@ class BimaSaathiViewModel(
     // ==================== GMAIL CLAIM POLICY REQUEST & REPLY COVERAGE WORKFLOW ====================
 
     suspend fun requestPolicyDocumentsViaEmail(
+        existingCaseNumber: String = "",
         claimCategory: String,
         incidentSummary: String,
         collectedDetails: Map<String, String>
@@ -773,10 +992,16 @@ class BimaSaathiViewModel(
             claimCategory.contains("LIFE", ignoreCase = true) -> "A"
             else -> "K"
         }
-        val famId = families.value.firstOrNull()?.id ?: "fam_primary"
-        val polId = policies.value.firstOrNull()?.id ?: ""
-        val caseNumber = "BS-2026-${(1000 + (System.currentTimeMillis() % 8999))}"
-        val caseId = "case_${UUID.randomUUID().toString().take(8)}"
+
+        // Reuse the active in-progress case ID if one was already opened during intake or resumed!
+        val existingCase = cases.value.firstOrNull {
+            existingCaseNumber.isNotBlank() && it.caseNumber.equals(existingCaseNumber.trim(), ignoreCase = true)
+        } ?: currentCallCaseId?.let { id -> cases.value.firstOrNull { it.id == id } }
+
+        val famId = existingCase?.familyId?.ifBlank { null } ?: families.value.firstOrNull()?.id ?: "fam_self"
+        val polId = existingCase?.policyId?.ifBlank { null } ?: policies.value.firstOrNull()?.id ?: "pol_self"
+        val caseNumber = existingCase?.caseNumber ?: "BS-2026-${(1000 + (System.currentTimeMillis() % 8999))}"
+        val caseId = existingCase?.id ?: "case_${UUID.randomUUID().toString().take(8)}"
 
         val initialDocs = when (schemeCode) {
             "G" -> mapOf(
@@ -808,6 +1033,16 @@ class BimaSaathiViewModel(
             if (profile.insuranceProvider.isNotBlank()) put("Insurance Provider", profile.insuranceProvider)
             put("Policy Paper Email Requested To", GmailClaimService.DEMO_INSURER_EMAIL)
         }
+        val mergedAnswers = (existingCase?.answers.orEmpty() + collectedDetails + extraProfileAnswers)
+        val mergedIncident = incidentSummary.trim().ifBlank { existingCase?.incidentDescription.orEmpty() }
+        val mergedPlace = collectedDetails["Hospital / Place"]?.trim()?.takeIf { it.isNotBlank() }
+            ?: existingCase?.eventPlace?.takeIf { it.isNotBlank() }
+            ?: profile.village
+        val mergedDate = collectedDetails["Event / Visit Date"]?.trim()?.takeIf { it.isNotBlank() }
+            ?: collectedDetails["Event / Surgery Date"]?.trim()?.takeIf { it.isNotBlank() }
+            ?: existingCase?.eventDate?.takeIf { it.isNotBlank() }
+            ?: DemoSeedData.formatIsoDate(simulatedNowEpochMs.value)
+
         val newCase = ClaimCase(
             id = caseId,
             userId = currentUserId,
@@ -819,25 +1054,27 @@ class BimaSaathiViewModel(
             schemeCode = schemeCode,
             claimType = cleanClaimType,
             status = CaseStatus.DOCUMENTS_PENDING.name,
-            eventDate = collectedDetails["Event / Visit Date"]
-                ?: collectedDetails["Event / Surgery Date"]
-                ?: DemoSeedData.formatIsoDate(simulatedNowEpochMs.value),
-            eventPlace = collectedDetails["Hospital / Place"] ?: profile.village,
-            incidentDescription = incidentSummary,
-            answers = collectedDetails + extraProfileAnswers,
-            documentStatuses = initialDocs,
+            eventDate = mergedDate,
+            eventPlace = mergedPlace,
+            incidentDescription = mergedIncident,
+            answers = mergedAnswers,
+            documentStatuses = existingCase?.documentStatuses?.takeIf { it.isNotEmpty() } ?: initialDocs,
             submissionChannel = "Email: ${GmailClaimService.DEMO_INSURER_EMAIL}",
             consentToStore = true,
             language = activeLang.code,
-            history = listOf("Voice helpline collected claim details & drafted policy request email to ${GmailClaimService.DEMO_INSURER_EMAIL}")
+            history = (existingCase?.history.orEmpty() + "Voice helpline collected claim details & drafted policy request email to ${GmailClaimService.DEMO_INSURER_EMAIL}").takeLast(25)
         )
+        currentCallCaseId = caseId
         repository.upsertCase(newCase)
+        appContextRef?.let { ctx ->
+            viewModelScope.launch { FirestoreCloudSync.syncIfSignedIn(ctx, repository, uiLanguage.value) }
+        }
 
         val (subject, body) = GmailClaimService.buildPolicyRequestEmail(
             profile = profile,
             caseNumber = caseNumber,
             claimCategory = claimCategory,
-            incidentSummary = incidentSummary,
+            incidentSummary = mergedIncident,
             collectedDetails = collectedDetails
         )
 
@@ -848,7 +1085,7 @@ class BimaSaathiViewModel(
             caseId = caseId,
             caseNumber = caseNumber,
             claimCategory = claimCategory,
-            incidentSummary = incidentSummary,
+            incidentSummary = mergedIncident,
             collectedDetails = collectedDetails,
             subject = subject,
             draftedBody = body
@@ -1029,22 +1266,56 @@ class BimaSaathiViewModel(
         }
     }
 
-    private suspend fun checkInsurerEmailReplyFromTool(): String {
-        val cur = _claimEmailState.value
+    private suspend fun checkInsurerEmailReplyFromTool(caseNumberHint: String = ""): String {
+        var cur = _claimEmailState.value
+
+        // Hydrate from persisted active case if caller called back later or reopened the app!
+        val matchedCase = cases.value.firstOrNull {
+            caseNumberHint.isNotBlank() && it.caseNumber.equals(caseNumberHint.trim(), ignoreCase = true)
+        } ?: currentCallCaseId?.let { id -> cases.value.firstOrNull { it.id == id } }
+            ?: cases.value.firstOrNull { CaseStatus.fromName(it.status).isActive() }
+
+        if (matchedCase != null && (cur.caseNumber.isBlank() || (caseNumberHint.isNotBlank() && !cur.caseNumber.equals(caseNumberHint.trim(), ignoreCase = true)))) {
+            // If this saved case was ALREADY processed with insurer reply, return its saved payout update right away!
+            val savedEligible = matchedCase.answers["Eligible Claim Amount (You Can Avail)"]
+            if (!savedEligible.isNullOrBlank()) {
+                val totalCov = matchedCase.answers["Total Coverage"].orEmpty()
+                val usedCov = matchedCase.answers["Used Coverage"].orEmpty()
+                val remCov = matchedCase.answers["Remaining Available Coverage"].orEmpty()
+                val eligText = matchedCase.answers["Procedure / Claim Eligibility"].orEmpty()
+                return "Case ${matchedCase.caseNumber} already received the insurer's reply! " +
+                    "Total Coverage: $totalCov, Used Coverage: $usedCov, Remaining Available: $remCov, Eligible Claim Amount You Can Avail: $savedEligible. " +
+                    "Eligibility: $eligText. The completed Claim Packet PDF is saved in Recent Documents."
+            }
+            cur = ClaimEmailWorkflowState(
+                status = ClaimEmailStatus.WAITING_FOR_REPLY,
+                senderEmail = GmailClaimService.NGO_SENDER_EMAIL,
+                recipientEmail = GmailClaimService.DEMO_INSURER_EMAIL,
+                caseId = matchedCase.id,
+                caseNumber = matchedCase.caseNumber,
+                claimCategory = matchedCase.claimType,
+                incidentSummary = matchedCase.incidentDescription,
+                collectedDetails = matchedCase.answers,
+                sentAtEpochMs = 0L
+            )
+            _claimEmailState.value = cur
+        }
+
         if (cur.status == ClaimEmailStatus.REPLY_PROCESSED && cur.coverageAnalysis != null) {
             val ca = cur.coverageAnalysis
-            return "Insurer reply already processed. Total Coverage: ${ca.totalCoverage}, Used Coverage: ${ca.usedCoverage}, Remaining Available: ${ca.remainingCoverage}, Eligible Claim Amount You Can Avail: ${ca.eligibleClaimAmount}. Eligibility: ${ca.procedureOrClaimEligibility}. Completed claim paperwork PDF is saved in Recent Documents."
+            return "Insurer reply already processed for Case ${cur.caseNumber}. Total Coverage: ${ca.totalCoverage}, Used Coverage: ${ca.usedCoverage}, Remaining Available: ${ca.remainingCoverage}, Eligible Claim Amount You Can Avail: ${ca.eligibleClaimAmount}. Eligibility: ${ca.procedureOrClaimEligibility}. Completed claim paperwork PDF is saved in Recent Documents."
         }
         val token = GmailClaimService.currentAccessTokenOrNull()
-            ?: return "Please approve the Gmail prompt on screen so I can check for replies from ${GmailClaimService.DEMO_INSURER_EMAIL}."
+            ?: hostActivityRef?.get()?.let { act -> GmailClaimService.trySilentGmailAuthorization(act) }
+            ?: return "Please approve the Gmail prompt on screen so I can check for replies from ${GmailClaimService.DEMO_INSURER_EMAIL} for Case ${cur.caseNumber}."
         val found = checkInsurerEmailReplyInternal(token, announceIfFound = false)
         return if (found) {
             val ca = _claimEmailState.value.coverageAnalysis
-            "Insurer reply and documents received from ${GmailClaimService.DEMO_INSURER_EMAIL}! " +
+            "Insurer reply and documents received from ${GmailClaimService.DEMO_INSURER_EMAIL} for Case ${cur.caseNumber}! " +
                 "Total Coverage: ${ca?.totalCoverage}, Used Coverage: ${ca?.usedCoverage}, Remaining Available: ${ca?.remainingCoverage}, Eligible Claim Amount You Can Avail: ${ca?.eligibleClaimAmount}. " +
                 "Eligibility: ${ca?.procedureOrClaimEligibility}. Completed claim paperwork PDF is now saved in Recent Documents in the app!"
         } else {
-            "No reply has arrived yet from ${GmailClaimService.DEMO_INSURER_EMAIL}. I am keeping watch automatically and will calculate your eligible claim amount and save the completed paperwork in Recent Documents as soon as it arrives."
+            "No reply has arrived yet from ${GmailClaimService.DEMO_INSURER_EMAIL} for Case ${cur.caseNumber}. I am keeping watch automatically and will calculate your eligible claim amount and save the completed paperwork in Recent Documents as soon as it arrives."
         }
     }
 
@@ -1365,14 +1636,106 @@ class BimaSaathiViewModel(
         _callCountdownSeconds.value = null
         _livePolicyShowcase.value = null
         lastAutoShowcaseTopic = ""
+        val transcriptSnapshot = helplineEngine.state.value.transcript
+        val activeLang = helplineEngine.state.value.language
+        val callCaseIdSnapshot = currentCallCaseId
+        val wasOption2Call = currentCallOption2Active
+        currentCallCaseId = null
+        currentCallOption2Active = false
+
         // Keep emailPollingJob alive in the background if we are waiting for ashishallu4@gmail.com to reply,
         // so the completed claim paperwork automatically appears in Recent Documents on Home!
         timerJob?.cancel()
         liveTransport.disconnect()
         viewModelScope.launch {
+            persistMidCallClaimMemoryIfNeeded(
+                transcript = transcriptSnapshot,
+                activeLang = activeLang,
+                callCaseId = callCaseIdSnapshot,
+                wasOption2Call = wasOption2Call
+            )
             if (helplineEngine.state.value.callActive) {
                 helplineEngine.endCallCleanly()
             }
+        }
+    }
+
+    /**
+     * Guarantees that if the caller started a claim (Option 2) and hung up mid-conversation,
+     * their spoken context and Case ID are saved permanently so the next call resumes seamlessly!
+     */
+    private suspend fun persistMidCallClaimMemoryIfNeeded(
+        transcript: List<String>,
+        activeLang: AppLanguage,
+        callCaseId: String?,
+        wasOption2Call: Boolean
+    ) {
+        val callerLines = transcript
+            .filter { it.startsWith("Caller:", ignoreCase = true) }
+            .map { it.removePrefix("Caller:").trim() }
+            .filter { it.isNotBlank() }
+        if (callerLines.isEmpty()) return
+
+        val compactConversation = transcript
+            .takeLast(8)
+            .joinToString(" | ") { it.trim().take(160) }
+            .take(900)
+
+        if (callCaseId != null) {
+            val existing = cases.value.firstOrNull { it.id == callCaseId } ?: return
+            val updated = existing.copy(
+                answers = existing.answers + ("Last Call Conversation" to compactConversation),
+                history = (existing.history + "Call ended; saved conversation memory for follow-up").takeLast(25)
+            )
+            repository.upsertCase(updated)
+            appContextRef?.let { ctx -> FirestoreCloudSync.syncIfSignedIn(ctx, repository, uiLanguage.value) }
+            return
+        }
+
+        // Caller started Option 2 / claim intake and hung up before save_claim_progress fired!
+        val substantiveCallerLines = callerLines.filter { line ->
+            val l = line.lowercase()
+            l != "2" && l != "two" && l != "rendu" && l != "రెండు" && l != "दो" && l != "दोन" && line.length > 2
+        }
+        if (wasOption2Call && substantiveCallerLines.isNotEmpty()) {
+            val profile = userProfile.value
+            val caseNumber = "BS-2026-${(1000 + (System.currentTimeMillis() % 8999))}"
+            val caseId = "case_${UUID.randomUUID().toString().take(8)}"
+            val inferredIncident = substantiveCallerLines.joinToString("; ").take(320)
+            val inferredCategory = when {
+                inferredIncident.contains("buffalo", ignoreCase = true) || inferredIncident.contains("cow", ignoreCase = true) -> "LIVESTOCK_DEATH"
+                inferredIncident.contains("crop", ignoreCase = true) || inferredIncident.contains("flood", ignoreCase = true) -> "CROP"
+                else -> "HEALTH_SURGERY"
+            }
+            val schemeCode = when (inferredCategory) {
+                "LIVESTOCK_DEATH" -> "E"
+                "CROP" -> "C"
+                else -> "G"
+            }
+            val draftCase = ClaimCase(
+                id = caseId,
+                userId = currentUserId,
+                caseNumber = caseNumber,
+                familyId = families.value.firstOrNull()?.id ?: "fam_self",
+                policyId = policies.value.firstOrNull()?.id ?: "pol_self",
+                claimantName = profile.fullName.trim(),
+                claimantMobile = profile.aadhaarLinkedMobile.trim(),
+                schemeCode = schemeCode,
+                claimType = if (profile.policyType.isNotBlank()) "$inferredCategory — ${profile.policyType}" else inferredCategory,
+                status = CaseStatus.DETAILS_PENDING.name,
+                incidentDescription = inferredIncident,
+                answers = buildMap {
+                    if (profile.policyNumber.isNotBlank()) put("Policy Number", profile.policyNumber)
+                    if (profile.insuranceProvider.isNotBlank()) put("Insurance Provider", profile.insuranceProvider)
+                    put("Last Call Conversation", compactConversation)
+                },
+                submissionChannel = "Email: ${GmailClaimService.DEMO_INSURER_EMAIL}",
+                consentToStore = true,
+                language = activeLang.code,
+                history = listOf("Caller hung up mid-intake; auto-saved active draft case $caseNumber for seamless callback resume")
+            )
+            repository.upsertCase(draftCase)
+            appContextRef?.let { ctx -> FirestoreCloudSync.syncIfSignedIn(ctx, repository, uiLanguage.value) }
         }
     }
 

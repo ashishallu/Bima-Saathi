@@ -116,21 +116,21 @@ object LocalizedCopy {
     }
 
     fun chatbotPlaceholder(lang: AppLanguage): String = when (lang) {
-        AppLanguage.EN -> "Ask about PMFBY, PMJJBY, PMSBY, Ayushman..."
-        AppLanguage.HI -> "PMFBY, PMJJBY, PMSBY, आयुष्मान के बारे में पूछें..."
-        AppLanguage.TE -> "PMFBY, PMJJBY, PMSBY, ఆయుష్మాన్ గురించి అడగండి..."
-        AppLanguage.TA -> "PMFBY, PMJJBY, PMSBY, ஆயுஷ்மான் பற்றி கேளுங்கள்..."
-        AppLanguage.KN -> "PMFBY, PMJJBY, PMSBY, ಆಯುಷ್ಮಾನ್ ಬಗ್ಗೆ ಕೇಳಿ..."
-        AppLanguage.MR -> "PMFBY, PMJJBY, PMSBY, आयुष्मान बद्दल विचारा..."
+        AppLanguage.EN -> "Message Bima Saathi..."
+        AppLanguage.HI -> "बीमा साथी को संदेश लिखें..."
+        AppLanguage.TE -> "బీమా సాథీకి సందేశం రాయండి..."
+        AppLanguage.TA -> "பீமா சாத்திக்கு செய்தி எழுதுங்கள்..."
+        AppLanguage.KN -> "ಬೀಮಾ ಸಾಥಿಗೆ ಸಂದೇಶ ಬರೆಯಿರಿ..."
+        AppLanguage.MR -> "विमा साथीला संदेश लिहा..."
     }
 
     fun chatbotWelcome(lang: AppLanguage): String = when (lang) {
-        AppLanguage.EN -> "Namaste! I am Bima Saathi. Ask me anything about government or private insurance policies, documents, or claim deadlines. I use Gemini + live official web portals."
-        AppLanguage.HI -> "नमस्ते! मैं बीमा साथी हूँ। सरकारी या बीमा पॉलिसियों, कागज़ात और समय-सीमा के बारे में कुछ भी पूछें। मैं Gemini और आधिकारिक पोर्टल से सही जानकारी देता हूँ।"
-        AppLanguage.TE -> "నమస్కారం! నేను బీమా సాథీ. ప్రభుత్వ లేదా బీమా పాలసీలు, పత్రాలు మరియు క్లెయిమ్ గడువుల గురించి ఏదైనా అడగండి."
-        AppLanguage.TA -> "வணக்கம்! நான் பீமா சாத்தி. அரசு மற்றும் காப்பீட்டுத் திட்டங்கள், தேவையான ஆவணங்கள், கால அளவு பற்றி கேளுங்கள்."
-        AppLanguage.KN -> "ನಮಸ್ಕಾರ! ನಾನು ಬೀಮಾ ಸಾಥಿ. ಸರ್ಕಾರಿ ಅಥವಾ ವಿಮಾ ಯೋಜನೆಗಳು, ದಾಖಲೆಗಳು ಮತ್ತು ಗಡುವಿನ ಬಗ್ಗೆ ಏನು ಬೇಕಾದರೂ ಕೇಳಿ."
-        AppLanguage.MR -> "नमस्कार! मी विमा साथी आहे. सरकारी किंवा विमा योजना, आवश्यक कागदपत्रे आणि मुदतीबद्दल काहीही विचारा."
+        AppLanguage.EN -> "Namaste! I am Bima Saathi, your personal insurance advisor. Ask me about policies, claim eligibility, required documents, or attach a photo of your policy paper to get started."
+        AppLanguage.HI -> "नमस्ते! मैं बीमा साथी हूँ, आपका व्यक्तिगत बीमा सलाहकार। पॉलिसियों, क्लेम पात्रता, आवश्यक कागज़ात के बारे में पूछें या अपनी पॉलिसी की फोटो अपलोड करें।"
+        AppLanguage.TE -> "నమస్కారం! నేను బీమా సాథీ, మీ వ్యక్తిగత బీమా సలహాదారుని. పాలసీలు, క్లెయిమ్ అర్హత, అవసరమైన పత్రాల గురించి అడగండి లేదా మీ పాలసీ ఫోటోను అప్‌లోడ్ చేయండి."
+        AppLanguage.TA -> "வணக்கம்! நான் பீமா சாத்தி, உங்கள் தனிப்பட்ட காப்பீட்டு ஆலோசகர். பாலிசிகள், கோரிக்கை தகுதி, தேவையான ஆவணங்கள் பற்றி கேளுங்கள் அல்லது உங்கள் பாலிசி புகைப்படத்தைப் பதிவேற்றுங்கள்."
+        AppLanguage.KN -> "ನಮಸ್ಕಾರ! ನಾನು ಬೀಮಾ ಸಾಥಿ, ನಿಮ್ಮ ವೈಯಕ್ತಿಕ ವಿಮಾ ಸಲಹೆಗಾರ. ಪಾಲಿಸಿಗಳು, ಕ್ಲೈಮ್ ಅರ್ಹತೆ, ಅಗತ್ಯ ದಾಖಲೆಗಳ ಬಗ್ಗೆ ಕೇಳಿ ಅಥವಾ ನಿಮ್ಮ ಪಾಲಿಸಿ ಫೋಟೋವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ."
+        AppLanguage.MR -> "नमस्कार! मी विमा साथी आहे, तुमचा वैयक्तिक विमा सल्लागार. पॉलिसी, क्लेम पात्रता, आवश्यक कागदपत्रांबद्दल विचारा किंवा तुमच्या पॉलिसीचा फोटो अपलोड करा."
     }
 
     fun chooseLanguageHeader(lang: AppLanguage): String = when (lang) {

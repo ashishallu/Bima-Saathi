@@ -1,9 +1,7 @@
 package com.example.ui.screens
 
-import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -27,8 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Badge
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Save
@@ -36,17 +32,12 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,8 +45,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -70,7 +59,6 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassCircleButton
 import com.example.ui.theme.ForestSecondary
 import com.example.ui.theme.IceWhiteText
-import com.example.ui.theme.OnForestSecondary
 import com.example.ui.theme.PlatinumInk
 import com.example.ui.theme.PlatinumPillFill
 import com.example.ui.theme.RoyalBluePrimary
@@ -81,19 +69,12 @@ import com.example.ui.theme.fontFamilyForScript
 fun ProfileSheet(
     uiLanguage: AppLanguage,
     userProfile: UserProfileRecord,
-    cloudUserEmail: String?,
-    cloudSyncBusy: Boolean,
-    cloudSyncStatus: String?,
     onSelectLanguage: (AppLanguage) -> Unit,
     onSaveProfile: (UserProfileRecord) -> Unit,
-    onConnectFirebaseCloud: (Activity) -> Unit,
-    onDisconnectFirebaseCloud: () -> Unit,
     onDismiss: () -> Unit
 ) {
     BackHandler { onDismiss() }
 
-    val context = LocalContext.current
-    val activity = context as? Activity
     val scriptFont = fontFamilyForScript(uiLanguage.code)
 
     var fullName by remember(userProfile) { mutableStateOf(userProfile.fullName) }
@@ -350,96 +331,6 @@ fun ProfileSheet(
                                         )
                                     }
                                 )
-                            }
-                        }
-                    }
-                }
-
-                // Optional Firebase Cloud Sync (Zero Login Required at Startup!)
-                GlassCard(
-                    cornerRadius = 20.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("firebase_cloud_sync_card")
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                if (cloudUserEmail != null) Icons.Filled.CloudDone else Icons.Filled.CloudUpload,
-                                contentDescription = null,
-                                tint = ForestSecondary
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                LocalizedCopy.firebaseSyncHeader(uiLanguage),
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = scriptFont,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            )
-                        }
-                        Text(
-                            if (cloudUserEmail != null) {
-                                "${LocalizedCopy.firebaseSyncHeader(uiLanguage)}: $cloudUserEmail"
-                            } else {
-                                LocalizedCopy.firebaseOfflineDesc(uiLanguage)
-                            },
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = scriptFont),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        if (!cloudSyncStatus.isNullOrBlank()) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = cloudSyncStatus,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(10.dp)
-                                )
-                            }
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = { if (activity != null) onConnectFirebaseCloud(activity) },
-                                enabled = !cloudSyncBusy && activity != null,
-                                shape = RoundedCornerShape(50),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = ForestSecondary,
-                                    contentColor = OnForestSecondary
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("connect_firebase_sync_button")
-                            ) {
-                                if (cloudSyncBusy) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        color = OnForestSecondary,
-                                        strokeWidth = 2.dp
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                }
-                                Text(
-                                    LocalizedCopy.connectFirebaseButtonLabel(uiLanguage, cloudUserEmail != null),
-                                    fontFamily = scriptFont,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            if (cloudUserEmail != null) {
-                                OutlinedButton(
-                                    onClick = onDisconnectFirebaseCloud,
-                                    modifier = Modifier.height(48.dp)
-                                ) {
-                                    Text(LocalizedCopy.disconnectLabel(uiLanguage), fontFamily = scriptFont)
-                                }
                             }
                         }
                     }
